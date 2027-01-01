@@ -35,3 +35,7 @@ readme.html
 # OS
 .DS_Store
 Thumbs.bin
+
+# Python
+__pycache__/
+*.py[cod]
