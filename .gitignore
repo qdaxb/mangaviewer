@@ -1,2 +1,37 @@
-build*
-*.user
+# Build artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+Makefile
+.moc
+moc_*
+ui_*
+qrc_*
+.qmake.stash
+mangaviewer
+
+# Qt Creator
+*.pro.user
+*.pro.user.*
+*.qmlproject.user
+*.qmlproject.user.*
+
+# Qt resources
+qrc_resources.cpp
+
+# Settings / data
+settings.ini
+shortcuts.xml
+readme.html
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.bin
