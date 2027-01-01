@@ -9,6 +9,16 @@ QGraphicsGridScrollItem::QGraphicsGridScrollItem(QGraphicsItem *parent):QGraphic
     mTotalItemCount=0;
     mNeedResize=true;
     mMode=Qt::SmoothTransformation;
+
+    m_smoothScrollTimer = new QTimer(this);
+    m_smoothScrollTimer->setInterval(16); // ~60fps
+    connect(m_smoothScrollTimer, SIGNAL(timeout()), this, SLOT(smoothScrollTick()));
+
+    m_smoothScrollDuration = 250;
+    m_smoothScrollEnabled = true;
+    m_currentScrollTop = 0;
+    m_smoothScrollStartTop = 0;
+    m_smoothScrollTargetTop = 0;
 }
 
 QRectF QGraphicsGridScrollItem::boundingRect() const
@@ -337,6 +347,7 @@ void QGraphicsGridScrollItem::scrollToCell(int row, int column, int offsetx, int
     prepareLayout();
     mScrollArea.setLeft(offsetx);
     mScrollArea.setTop(offsety);
+    m_currentScrollTop = offsety;
     //recoveryItems();
 }
 
@@ -347,6 +358,51 @@ void QGraphicsGridScrollItem::scrollBy(int offsetx, int offsety)
     mScrollArea.setTop(mScrollArea.top()+offsety);
 }
 
+void QGraphicsGridScrollItem::smoothScrollTo(int targetTop, int durationMs)
+{
+    // Stop any running animation
+    if(m_smoothScrollTimer->isActive())
+        m_smoothScrollTimer->stop();
+
+    m_smoothScrollStartTop = m_currentScrollTop;
+    m_smoothScrollTargetTop = targetTop;
+    m_smoothScrollDuration = durationMs > 0 ? durationMs : 250;
+    m_smoothScrollElapsed.start();
+    m_smoothScrollTimer->start();
+}
+
+void QGraphicsGridScrollItem::smoothScrollBy(int offsety, int durationMs)
+{
+    smoothScrollTo((int)m_currentScrollTop + offsety, durationMs);
+}
+
+qreal QGraphicsGridScrollItem::easeOutQuad(qreal t)
+{
+    // t in [0,1], returns eased value in [0,1]
+    return t * (2 - t);
+}
+
+void QGraphicsGridScrollItem::smoothScrollTick()
+{
+    qreal elapsed = m_smoothScrollElapsed.elapsed(); // ms
+    qreal t = qMin(elapsed / m_smoothScrollDuration, (qreal)1.0);
+    qreal eased = easeOutQuad(t);
+
+    qreal currentTop = m_smoothScrollStartTop + (m_smoothScrollTargetTop - m_smoothScrollStartTop) * eased;
+    m_currentScrollTop = currentTop;
+
+    // Apply to the scroll area
+    mScrollArea.setTop((int)currentTop);
+    updateView();
+
+    if(t >= 1.0)
+    {
+        m_smoothScrollTimer->stop();
+        m_currentScrollTop = m_smoothScrollTargetTop;
+        mScrollArea.setTop(m_smoothScrollTargetTop);
+        updateView();
+    }
+}
 
 QRect QGraphicsGridScrollItem::showingItemRect()
 {

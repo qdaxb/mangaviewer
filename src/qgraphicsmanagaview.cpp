@@ -249,7 +249,11 @@ QString QGraphicsManagaView::currentPath()
 
 void QGraphicsManagaView::go(qreal step)
 {
-    scrollItem->scrollBy(0,0-(scrollItem->currentItemSize().height()/moveStep));
+    int delta = 0-(scrollItem->currentItemSize().height()/moveStep);
+    if(scrollItem->isSmoothScrollEnabled())
+        scrollItem->smoothScrollBy(delta);
+    else
+        scrollItem->scrollBy(0,delta);
     scrollItem->updateView();
     updateProgressBar();
 }
@@ -461,7 +465,11 @@ int QGraphicsManagaView::gotoDialog()
 
 void QGraphicsManagaView::back(qreal step)
 {
-    scrollItem->scrollBy(0,scrollItem->currentItemSize().height()/moveStep);
+    int delta = scrollItem->currentItemSize().height()/moveStep;
+    if(scrollItem->isSmoothScrollEnabled())
+        scrollItem->smoothScrollBy(delta);
+    else
+        scrollItem->scrollBy(0,delta);
     scrollItem->updateView();
     updateProgressBar();
 }

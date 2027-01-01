@@ -9,10 +9,8 @@ win32{
     SOURCES += $$PWD/qxtglobalshortcut_win.cpp
     LIBS += -luser32
 }
-#unix{
-#SOURCES += $$PWD/qxtglobalshortcut_x11.cpp
-#QT+=x11extras
-#LIBS +=-lX11
-#}
+unix{
+    SOURCES += $$PWD/qxtglobalshortcut_x11_stub.cpp
+}
 mac:SOURCES += $$PWD/qxtglobalshortcut_mac.cpp
 mac:LIBS += -framework CoreFoundation

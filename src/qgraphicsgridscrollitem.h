@@ -6,6 +6,8 @@
 #include <QSize>
 #include <QList>
 #include <QObject>
+#include <QTimer>
+#include <QElapsedTimer>
 class QGraphicsGridScrollItem:public QObject,public QGraphicsItem
 {
     Q_OBJECT
@@ -26,6 +28,12 @@ public:
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget);
     void scrollToCell(int row,int column,int offsetx,int offsety);
     void scrollBy(int x, int offsety);
+    /// Smooth scrolling: scroll to a target top offset with easing over m_smoothScrollDuration ms
+    void smoothScrollTo(int targetTop, int durationMs = 250);
+    /// Smooth scrolling: scroll by a relative offset with easing
+    void smoothScrollBy(int offsety, int durationMs = 250);
+    void setSmoothScrollEnabled(bool enabled){m_smoothScrollEnabled=enabled;}
+    bool isSmoothScrollEnabled() const {return m_smoothScrollEnabled;}
     QGraphicsPixmapItem *itemAt(int row,int column);
     void setTotalItemCount(int count){mTotalItemCount=count;}
     void setSize(int width,int height){mSize.setWidth(width);mSize.setHeight(height);}
@@ -49,6 +57,7 @@ public:
     int currentImageIndex();
     QImage *getImage(int index);
     QSize currentItemSize();
+    qreal currentScrollTop() const {return m_currentScrollTop;}
 private:
     QGraphicsPixmapItem *getOrCreateItemAt(int row,int column);
     QGraphicsPixmapItem *getCachedItem();
@@ -67,6 +76,12 @@ private:
     bool needLoding();
     void recoveryItems();
     QPoint pointOf(int index);
+private slots:
+    /// Timer tick: advance the smooth scroll animation
+    void smoothScrollTick();
+private:
+    /// Easing function: ease-out quad
+    qreal easeOutQuad(qreal t);
     QRect mShowingCells;
     QRect mLoadedCells;
     QSize mVisibleSize;
@@ -84,6 +99,14 @@ private:
     QRect mScrollArea;
     bool mNeedResize;
     Qt::TransformationMode mMode;
+    // Smooth scrolling state
+    QTimer *m_smoothScrollTimer;
+    QElapsedTimer m_smoothScrollElapsed;
+    qreal m_smoothScrollStartTop;
+    qreal m_smoothScrollTargetTop;
+    int m_smoothScrollDuration;
+    bool m_smoothScrollEnabled;
+    qreal m_currentScrollTop;
 
 signals:
     void onLoadImage(int imdex);
