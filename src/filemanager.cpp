@@ -11,6 +11,7 @@
 #include "zipfileloader.h"
 #include "localfolderloader.h"
 #include "common.h"
+#include "seriesresolver.h"
 FileManager::FileManager()
 {
     fileListInCurrentFolder=new QStringList();
@@ -28,15 +29,19 @@ bool directoryHasAcceptableImages(const QDir &dir)
     }
     return false;
 }
+
+QString normalizedPath(const QString &path)
+{
+    const QFileInfo info(path);
+    if (!info.exists())
+        return info.absoluteFilePath();
+    const QString canonical = info.canonicalFilePath();
+    return canonical.isEmpty() ? info.absoluteFilePath() : canonical;
 }
 
-QStringList FileManager::chapterPaths() const
+QStringList siblingChapterPaths(const QString &current)
 {
     QStringList chapters;
-    if (currentFolderLoader == NULL)
-        return chapters;
-
-    const QString current = currentFolderLoader->path();
     if (current.isEmpty())
         return chapters;
 
@@ -67,6 +72,49 @@ QStringList FileManager::chapterPaths() const
                   return collator.compare(a, b) < 0;
               });
     return chapters;
+}
+
+QStringList pathsFromSeriesRoot(const QString &root)
+{
+    QStringList chapters;
+    const QList<ChapterInfo> infos = SeriesResolver::listChapters(root);
+    for (const ChapterInfo &info : infos)
+        chapters.append(info.path);
+    return chapters;
+}
+}
+
+QString FileManager::seriesRoot() const
+{
+    return m_seriesRoot;
+}
+
+void FileManager::setSeriesRoot(const QString &seriesPath)
+{
+    if (seriesPath.isEmpty()) {
+        m_seriesRoot.clear();
+        return;
+    }
+    m_seriesRoot = normalizedPath(seriesPath);
+}
+
+QStringList FileManager::chapterPaths() const
+{
+    if (!m_seriesRoot.isEmpty())
+        return pathsFromSeriesRoot(m_seriesRoot);
+
+    if (currentFolderLoader == NULL)
+        return QStringList();
+
+    const QString current = currentFolderLoader->path();
+    if (current.isEmpty())
+        return QStringList();
+
+    const QString inferred = SeriesResolver::seriesRootForChapter(current);
+    if (!inferred.isEmpty())
+        return pathsFromSeriesRoot(inferred);
+
+    return siblingChapterPaths(current);
 }
 
 QString FileManager::nextChapterPath() const
