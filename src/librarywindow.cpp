@@ -463,6 +463,12 @@ void LibraryWindow::onProgressChanged(const QString &seriesPath, const QString &
     if (m_stack->currentWidget() == m_seriesPage
         && canonicalOrAbsolute(m_currentSeries.path) == canonicalOrAbsolute(seriesPath)) {
         m_currentSeries = seriesByPath(seriesPath);
+        const int total = m_currentSeries.chapters.size();
+        m_seriesMetaLabel->setText(
+                    QStringLiteral("%1 chapters  ·  %2 completed  ·  %3 in progress")
+                    .arg(total)
+                    .arg(m_currentSeries.completedCount)
+                    .arg(m_currentSeries.inProgressCount));
         populateChapterModel(m_currentSeries);
     }
 }

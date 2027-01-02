@@ -26,7 +26,7 @@ cd mangaviewer-1.0.0-linux-x86_64
 ./mangaviewer /path/to/manga/folder
 ```
 
-Debian/Ubuntu packages for the tarball: `libqt5widgets5 libqt5gui5 libqt5xml5 libqt5core5a`.
+Debian/Ubuntu packages for the tarball: `libqt5widgets5 libqt5gui5 libqt5xml5 libqt5core5a qt5-image-formats-plugins`.
 
 If FUSE is unavailable, run the AppImage with `APPIMAGE_EXTRACT_AND_RUN=1`.
 
@@ -60,7 +60,7 @@ Mouse: left/right drag the window; right-click then left-click enters scroll mod
 ## Build from source
 
 ```bash
-sudo apt install qtbase5-dev qt5-qmake qttools5-dev-tools build-essential libgl1-mesa-dev
+sudo apt install qtbase5-dev qt5-qmake qttools5-dev-tools build-essential libgl1-mesa-dev qt5-image-formats-plugins
 cd src
 qmake mangaviewer.pro
 make -j$(nproc)
@@ -68,6 +68,8 @@ make -j$(nproc)
 ```
 
 `qmake` copies `settings.ini`, `shortcuts.xml`, and `readme.html` next to the binary when they are missing. Do not overwrite an existing `settings.ini`.
+
+Linux source builds (and the system-Qt tarball) need **`qt5-image-formats-plugins`** on Debian/Ubuntu so Qt 5 can decode **WebP**. Without that package, `.webp` pages are listed but fail to render. The plugin is not required for JPEG/PNG/BMP.
 
 ## Python tools
 

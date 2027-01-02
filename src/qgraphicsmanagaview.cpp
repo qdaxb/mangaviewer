@@ -112,8 +112,18 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     setting.endGroup();
 
     scrollItem->setVisibleArea(this->width(),this->height());
+    bool cliOverridesLastRead=false;
+    const QStringList args=QCoreApplication::arguments();
+    for(int i=1;i<args.size();++i)
+    {
+        const QString &arg=args.at(i);
+        if(arg.startsWith(QLatin1Char('-')))
+            continue;
+        cliOverridesLastRead=QFileInfo(arg).exists();
+        break;
+    }
     bool loadedFolder=false;
-    if(folder!="")
+    if(folder!="" && !cliOverridesLastRead)
     {
         int rtn=load(folder);
         if(rtn!=-1)
@@ -189,7 +199,7 @@ int QGraphicsManagaView::load(QString fileorpath)
     const QString resolved = SeriesResolver::resolveOpenPath(fileorpath, lastHint);
     if(resolved.isEmpty())
     {
-        if(kind == PathKind::Series)
+        if(kind == PathKind::Series || kind == PathKind::Empty)
             showMsg("No chapters found: "+fileorpath,5);
         else
             showMsg("Can not load path: "+fileorpath,5);
@@ -713,9 +723,7 @@ void QGraphicsManagaView::nextChapter()
     }
     if(load(path)!=0)
         return;
-    init(0);
     showMsg(QFileInfo(path).fileName());
-    writeLastRead(fileManager.currentFolder(), 0);
 }
 
 void QGraphicsManagaView::previousChapter()
@@ -734,9 +742,7 @@ void QGraphicsManagaView::previousChapter()
     }
     if(load(path)!=0)
         return;
-    init(0);
     showMsg(QFileInfo(path).fileName());
-    writeLastRead(fileManager.currentFolder(), 0);
 }
 
 void QGraphicsManagaView::updateProgressBar()
