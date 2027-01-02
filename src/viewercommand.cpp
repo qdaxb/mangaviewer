@@ -67,7 +67,7 @@ void ViewerOpenFileCommand::execute(QGraphicsManagaView *viewer)
     }
     QFileDialog dialog(0,("Open File"),
                        path,
-                       QObject::tr("Supported types (*.png *.jpg *.jpeg *.bmp *.zip *.rar *.7z)"));
+                       QObject::tr("Supported types (*.png *.jpg *.jpeg *.bmp *.zip *.cbz *.rar *.cbr *.7z *.cb7)"));
     dialog.setOption(QFileDialog::DontUseNativeDialog);
     dialog.setViewMode(QFileDialog::Detail);
     dialog.setFileMode(QFileDialog::ExistingFile);
@@ -113,6 +113,18 @@ REGISTER_COMMAND(ViewerBackCommand)
 void ViewerBackCommand::execute(QGraphicsManagaView *viewer)
 {
     viewer->back();
+}
+
+REGISTER_COMMAND(ViewerNextChapterCommand)
+void ViewerNextChapterCommand::execute(QGraphicsManagaView *viewer)
+{
+    viewer->nextChapter();
+}
+
+REGISTER_COMMAND(ViewerPreviousChapterCommand)
+void ViewerPreviousChapterCommand::execute(QGraphicsManagaView *viewer)
+{
+    viewer->previousChapter();
 }
 
 REGISTER_COMMAND(ViewerNextPageCommand)

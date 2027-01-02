@@ -16,7 +16,8 @@ ZipFileLoader::~ZipFileLoader()
 
 bool ZipFileLoader::isZipFile(QString ext)
 {
-    return ext=="zip"||ext=="rar"||ext=="7z";
+    QString e = ext.toLower();
+    return e=="zip"||e=="cbz"||e=="rar"||e=="cbr"||e=="7z"||e=="cb7";
 }
 
 QStringList ZipFileLoader::fileList()

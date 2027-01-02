@@ -1,6 +1,9 @@
 #include "filemanager.h"
 #include <QString>
 #include <QDir>
+#include <QFileInfo>
+#include <QFileInfoList>
+#include <QCollator>
 #include <QStack>
 #include <QList>
 #include <QDebug>
@@ -14,91 +17,122 @@ FileManager::FileManager()
     folderStack=new QStack<FolderLoader*>();
     currentFolderLoader=NULL;
 }
+
+namespace {
+bool directoryHasAcceptableImages(const QDir &dir)
+{
+    const QFileInfoList files = dir.entryInfoList(QDir::Files | QDir::Readable);
+    for (const QFileInfo &fileInfo : files) {
+        if (FileManager::isSuffixAcceptable(fileInfo.suffix()))
+            return true;
+    }
+    return false;
+}
+}
+
+QStringList FileManager::chapterPaths() const
+{
+    QStringList chapters;
+    if (currentFolderLoader == NULL)
+        return chapters;
+
+    const QString current = currentFolderLoader->path();
+    if (current.isEmpty())
+        return chapters;
+
+    const QFileInfo currentInfo(current);
+    const QDir parentDir = currentInfo.absoluteDir();
+    if (!parentDir.exists())
+        return chapters;
+
+    const QFileInfoList dirs = parentDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo &dirInfo : dirs) {
+        const QDir siblingDir(dirInfo.absoluteFilePath());
+        if (!directoryHasAcceptableImages(siblingDir))
+            continue;
+        chapters.append(dirInfo.absoluteFilePath());
+    }
+
+    const QFileInfoList files = parentDir.entryInfoList(QDir::Files);
+    for (const QFileInfo &fileInfo : files) {
+        if (ZipFileLoader::isZipFile(fileInfo.suffix()))
+            chapters.append(fileInfo.absoluteFilePath());
+    }
+
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(chapters.begin(), chapters.end(),
+              [&collator](const QString &a, const QString &b) {
+                  return collator.compare(a, b) < 0;
+              });
+    return chapters;
+}
+
+QString FileManager::nextChapterPath() const
+{
+    const QStringList chapters = chapterPaths();
+    if (chapters.isEmpty() || currentFolderLoader == NULL)
+        return QString();
+
+    const QFileInfo currentInfo(currentFolderLoader->path());
+    const QString currentAbsolute = currentInfo.canonicalFilePath().isEmpty()
+            ? currentInfo.absoluteFilePath()
+            : currentInfo.canonicalFilePath();
+
+    int index = -1;
+    for (int i = 0; i < chapters.size(); ++i) {
+        const QFileInfo siblingInfo(chapters.at(i));
+        const QString siblingAbsolute = siblingInfo.canonicalFilePath().isEmpty()
+                ? siblingInfo.absoluteFilePath()
+                : siblingInfo.canonicalFilePath();
+        if (siblingAbsolute == currentAbsolute) {
+            index = i;
+            break;
+        }
+    }
+
+    if (index < 0 || index >= chapters.size() - 1)
+        return QString();
+    return chapters.at(index + 1);
+}
+
+QString FileManager::previousChapterPath() const
+{
+    const QStringList chapters = chapterPaths();
+    if (chapters.isEmpty() || currentFolderLoader == NULL)
+        return QString();
+
+    const QFileInfo currentInfo(currentFolderLoader->path());
+    const QString currentAbsolute = currentInfo.canonicalFilePath().isEmpty()
+            ? currentInfo.absoluteFilePath()
+            : currentInfo.canonicalFilePath();
+
+    int index = -1;
+    for (int i = 0; i < chapters.size(); ++i) {
+        const QFileInfo siblingInfo(chapters.at(i));
+        const QString siblingAbsolute = siblingInfo.canonicalFilePath().isEmpty()
+                ? siblingInfo.absoluteFilePath()
+                : siblingInfo.canonicalFilePath();
+        if (siblingAbsolute == currentAbsolute) {
+            index = i;
+            break;
+        }
+    }
+
+    if (index <= 0)
+        return QString();
+    return chapters.at(index - 1);
+}
+
 QString FileManager::nextFolder()
 {
-    //enter sub folder
-    QStringList subFolders=currentFolderLoader->folderList();
-    if(!subFolders.empty())
-    {
-        folderStack->push(currentFolderLoader);
-        QString path=subFolders.first();
-        load(path);
-        return path;
-    }
-
-    //enter sibling folder
-    while(true){
-        //load parent
-        if(folderStack->empty())
-        {
-            QFileInfo folderInfo(currentFolderLoader->path());
-            QDir parentFolder=folderInfo.absoluteDir();
-            folderStack->push(new LocalFolderLoader(parentFolder.absolutePath()));
-        }
-
-        FolderLoader *parent=folderStack->top();
-        folderStack->pop();
-        QStringList folderList=parent->folderList();
-
-        int index=folderList.indexOf(currentFolderLoader->path());
-        QString siblingPath;
-        //current at the end
-        if(index==folderList.size()-1)
-        {
-            //calucate parent and push it into stack
-            delete currentFolderLoader;
-            currentFolderLoader=parent;
-            continue;
-        }
-        else
-        {
-            siblingPath=folderList.at(index+1);
-        }
-        load(siblingPath);
-        break;
-    }
-
-    //enter parent folder
-    return currentFolder();
-
+    return nextChapterPath();
 }
 
 QString FileManager::previousFolder()
 {
-    while(true){
-        //load parent
-        if(folderStack->empty())
-        {
-            QFileInfo folderInfo(currentFolderLoader->path());
-            QDir parentFolder=folderInfo.absoluteDir();
-            folderStack->push(new LocalFolderLoader(parentFolder.absolutePath()));
-        }
-
-        FolderLoader *parent=folderStack->top();
-        folderStack->pop();
-        QStringList folderList=parent->folderList();
-
-        int index=folderList.indexOf(currentFolderLoader->path());
-        QString siblingPath;
-        //current at the end
-        if(index==0)
-        {
-            //calucate parent and push it into stack
-            delete currentFolderLoader;
-            currentFolderLoader=parent;
-            continue;
-        }
-        else
-        {
-            siblingPath=folderList.at(index-1);
-        }
-        load(siblingPath);
-        break;
-    }
-
-    //enter parent folder
-    return currentFolder();
-
+    return previousChapterPath();
 }
 
 int FileManager::load(QString fileorpath)
@@ -212,10 +246,11 @@ QString FileManager::get(int index)
 }
 QByteArray FileManager::loadData(int index)
 {
-    if(currentFolderLoader!=NULL)
-        return currentFolderLoader->loadFile(fileListInCurrentFolder->at(index));
-    else
+    if(currentFolderLoader==NULL || fileListInCurrentFolder==NULL)
         return QByteArray();
+    if(index<0 || index>=fileListInCurrentFolder->size())
+        return QByteArray();
+    return currentFolderLoader->loadFile(fileListInCurrentFolder->at(index));
 }
 
 

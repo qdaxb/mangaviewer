@@ -1,3 +1,4 @@
+
 #include <QApplication>
 #include "mainwindow.h"
 #include <QDebug>
@@ -14,11 +15,16 @@ int main(int argc, char *argv[])
     //QTextCodec::setCodecForTr(QTextCodec::codecForName("utf-8"));
     QGraphicsManagaView w;
 
-    if(argc >= 2)
-    {
-        const QString path = QString::fromLocal8Bit(argv[1]);
-        if(QFile::exists(path))
-            w.load(path);
+    // CLI: mangaviewer [file-or-folder]  (overrides last-read folder)
+    // Skip Qt flags (e.g. -style) and only load a path that exists.
+    QStringList args = a.arguments();
+    for (int i = 1; i < args.size(); ++i) {
+        const QString &arg = args.at(i);
+        if (arg.startsWith(QLatin1Char('-')))
+            continue;
+        if (QFile::exists(arg))
+            w.load(arg);
+        break;
     }
 
     w.show();

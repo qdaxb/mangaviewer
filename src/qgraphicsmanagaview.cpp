@@ -517,10 +517,13 @@ void QGraphicsManagaView::nextPage()
 
 void QGraphicsManagaView::perviousPage()
 {
-    if(scrollItem->emptyRow(scrollItem->currentRow()-1))
-        scrollItem->scrollToCell(scrollItem->currentRow()-2,0,0,0);
+    int row=scrollItem->currentRow();
+    if(row<=0)
+        return;
+    if(scrollItem->emptyRow(row-1))
+        scrollItem->scrollToCell(row-2,0,0,0);
     else
-        scrollItem->scrollToCell(scrollItem->currentRow()-1,0,0,0);
+        scrollItem->scrollToCell(row-1,0,0,0);
     scrollItem->updateView();
     updateProgressBar();
 }
@@ -615,12 +618,64 @@ QString QGraphicsManagaView::modCMD(QInputEvent *event)
     return cmd;
 }
 
+void QGraphicsManagaView::nextChapter()
+{
+    if(fileManager.currentFolder().isEmpty())
+    {
+        showMsg("No chapter loaded");
+        return;
+    }
+    const QString path=fileManager.nextChapterPath();
+    if(path.isEmpty())
+    {
+        showMsg("Last chapter");
+        return;
+    }
+    if(load(path)!=0)
+        return;
+    init(0);
+    showMsg(QFileInfo(path).fileName());
+    const QString iniPath=QApplication::applicationDirPath()+"/settings.ini";
+    QSettings s(iniPath, QSettings::IniFormat);
+    s.beginGroup("lastread");
+    s.setValue("lastfolder",fileManager.currentFolder());
+    s.setValue("lastfile",0);
+    s.endGroup();
+    s.sync();
+}
+
+void QGraphicsManagaView::previousChapter()
+{
+    if(fileManager.currentFolder().isEmpty())
+    {
+        showMsg("No chapter loaded");
+        return;
+    }
+    const QString path=fileManager.previousChapterPath();
+    if(path.isEmpty())
+    {
+        showMsg("First chapter");
+        return;
+    }
+    if(load(path)!=0)
+        return;
+    init(0);
+    showMsg(QFileInfo(path).fileName());
+    const QString iniPath=QApplication::applicationDirPath()+"/settings.ini";
+    QSettings s(iniPath, QSettings::IniFormat);
+    s.beginGroup("lastread");
+    s.setValue("lastfolder",fileManager.currentFolder());
+    s.setValue("lastfile",0);
+    s.endGroup();
+    s.sync();
+}
+
 void QGraphicsManagaView::updateProgressBar()
 {
 
     ui->progressBar->setMaximum(fileManager.size());
 
-    ui->progressBar->setValue(pageManager->fileIndexOfPage(scrollItem->currentRow())+1);
+    ui->progressBar->setValue(pageManager->fileIndexOfPage(scrollItem->progressRow())+1);
     ui->progressBar->setFormat("%v/%m  "+fileManager.currentFolder());
 }
 
