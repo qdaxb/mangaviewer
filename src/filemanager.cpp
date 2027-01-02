@@ -246,10 +246,11 @@ QString FileManager::get(int index)
 }
 QByteArray FileManager::loadData(int index)
 {
-    if(currentFolderLoader!=NULL)
-        return currentFolderLoader->loadFile(fileListInCurrentFolder->at(index));
-    else
+    if(currentFolderLoader==NULL || fileListInCurrentFolder==NULL)
         return QByteArray();
+    if(index<0 || index>=fileListInCurrentFolder->size())
+        return QByteArray();
+    return currentFolderLoader->loadFile(fileListInCurrentFolder->at(index));
 }
 
 

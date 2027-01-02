@@ -49,7 +49,7 @@ No package committed unowned files. Unused `mainwindow.*` / `settings.cpp` were 
 
 ## Assessor fixes
 
-None in product code. The three branches compiled and behaved together as specified.
+1. **`M` on page 1 no longer crashes** (`src/qgraphicsmanagaview.cpp`, `src/filemanager.cpp`). `perviousPage()` is a no-op when `currentRow()<=0`, so it never calls `emptyRow(-1)`. `FileManager::loadData` returns an empty `QByteArray` for a null loader or a negative / out-of-range index instead of `QStringList::at(negative)`. xvfb: several `M` presses on page 1 leave the process alive; `N` then `M` still walks back a page.
 
 Test-harness only: leftover `Control` from `Ctrl+Comma` made later `xdotool` keypresses into `Ctrl+N` / `Ctrl+Right` until `--clearmodifiers` was used. That is an xvfb driver issue, not an app bug.
 
@@ -76,6 +76,7 @@ Test-harness only: leftover `Control` from `Ctrl+Comma` made later `xdotool` key
 | 15 | CLI folder arg (round 1 / PR #2) | **PASS** | `timeout 6 ./mangaviewer /tmp/mv-chapters/ch3` exit 124. Overlay load, no `Can not load`. |
 | 16 | `.cbz` and `.zip` open (PR #2) | **PASS** | CLI `/tmp/mv-chapters/ch11.cbz` and `/tmp/mv-chapters-extra.zip` both launched; chapter walk also opened `ch11.cbz` via Right. |
 | 17 | Python tools sanity | **PASS** | `python3 -m py_compile tools/scraper.py tools/merge_photos.py` OK. |
+| 18 | `M` on page 1 does not crash; `M` mid-chapter still goes back | **PASS** | Assessor guard. On `ch1` page 1, five `M` presses: process alive, still `1/5`. `N` then `M`: page image / counter returns to `1/5`. Right/Left and `5/5` short-last-page counter still pass. |
 
 ---
 
@@ -83,7 +84,7 @@ Test-harness only: leftover `Control` from `Ctrl+Comma` made later `xdotool` key
 
 - X11 global hotkeys (`Ctrl+Alt+O`, `Alt+\``) still fail on the stub. Expected; overlay is non-fatal.
 - Bundled `unrar/` / `zlib/` / `qxtglobalshortcut` warnings remain by design.
-- **`M` / Previous page on page 1 can crash** (pre-existing, not introduced this round). `perviousPage()` calls `emptyRow(currentRow()-1)` when `currentRow()` is 0; `rowHeight(-1)` → `FileManager::loadData` → `QStringList::at(negative)`. Round 2 tests avoided `M` on the first page. Out of scope for these packages; a one-line guard in `perviousPage()` (or `loadData`) would fix it.
+- **`M` / Previous page on page 1** was a pre-existing crash; it is now guarded (row 18).
 - If `load(path)` fails after `scrollItem->clear()`, the viewer does not reload the previous chapter. Listed sample siblings all loaded. Restoring the old path on failure would be a small follow-up in `nextChapter()` / `previousChapter()`.
 - `isReachTop()` / `isReachLeft()` / `isReachRight()` remain declared and unimplemented (pre-existing). Only `isReachBottom()` is now defined, as allowed for `progressRow()`.
 - Post-link copy still does not overwrite an existing `shortcuts.xml` / `readme.html` beside the binary. Tests copied `resources/` onto those names before xvfb runs.

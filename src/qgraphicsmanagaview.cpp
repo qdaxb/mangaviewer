@@ -517,10 +517,13 @@ void QGraphicsManagaView::nextPage()
 
 void QGraphicsManagaView::perviousPage()
 {
-    if(scrollItem->emptyRow(scrollItem->currentRow()-1))
-        scrollItem->scrollToCell(scrollItem->currentRow()-2,0,0,0);
+    int row=scrollItem->currentRow();
+    if(row<=0)
+        return;
+    if(scrollItem->emptyRow(row-1))
+        scrollItem->scrollToCell(row-2,0,0,0);
     else
-        scrollItem->scrollToCell(scrollItem->currentRow()-1,0,0,0);
+        scrollItem->scrollToCell(row-1,0,0,0);
     scrollItem->updateView();
     updateProgressBar();
 }
