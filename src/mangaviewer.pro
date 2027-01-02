@@ -72,7 +72,7 @@ SOURCES += filemanager.cpp \
     pagemanager.cpp \
     zlib/zutil.c \
     qgraphicssimplebackgroundtextitem.cpp \
- #   settingsdialog.cpp \
+    settingsdialog.cpp \
     shortcutmanager.cpp \
     gotodialog.cpp \
     common.cpp 
@@ -142,13 +142,13 @@ HEADERS  +=    filemanager.h \
     pagemanager.h \
     zlib/zutil.h \
     qgraphicssimplebackgroundtextitem.h \
-   # settingsdialog.h \
+    settingsdialog.h \
     shortcutmanager.h \
     gotodialog.h 
 
 FORMS    +=  qgraphicsmanagaview.ui \
     gotodialog.ui
-   # settingsdialog.ui
+    settingsdialog.ui
 
 
 INCLUDEPATH+= ./include

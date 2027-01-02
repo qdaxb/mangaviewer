@@ -16,6 +16,7 @@
 #include "zipfileloader.h"
 #include <QMimeData>
 #include <QWidget>
+#include <QDialog>
 #include <QTextCodec>
 #include "qgraphicssimplebackgroundtextitem.h"
 #include "shortcutmanager.h"
@@ -55,6 +56,14 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     shortcutManager->setViewer(this);
     connect(shortcutManager,SIGNAL(registerGlobalShortcutFailed(QKeySequence&)),this,SLOT(registerGlobalShortcutFailed(QKeySequence&)));
     shortcutManager->loadFromXmlFile(QApplication::applicationDirPath ()+"/shortcuts.xml");
+
+    settingsDialog = new SettingsDialog(this);
+
+    // Read smooth scrolling setting and apply to scrollItem
+    setting.beginGroup("Display");
+    bool smoothScrolling = setting.value("smoothScrolling", true).toBool();
+    setting.endGroup();
+    scrollItem->setSmoothScrollEnabled(smoothScrolling);
 
     setting.beginGroup("normal");
     if(setting.value("noborder").toBool())
@@ -669,6 +678,13 @@ void QGraphicsManagaView::keyReleaseEvent(QKeyEvent *event)
 
 void QGraphicsManagaView::keyPressEvent(QKeyEvent *event)
 {
+    // Settings shortcut: Ctrl+Comma
+    if(event->modifiers().testFlag(Qt::ControlModifier) && event->key() == Qt::Key_Comma)
+    {
+        openSettings();
+        return;
+    }
+
     if(event->key()==Qt::Key_AltGr||event->key()==Qt::Key_Alt)
         altKey=true;
     QString keySequence=getKeySequence(event).toString().toUpper();
@@ -683,6 +699,22 @@ void QGraphicsManagaView::keyPressEvent(QKeyEvent *event)
     }
     else
         shortcutManager->getCommand(keySequence)->execute(this);
+}
+
+void QGraphicsManagaView::openSettings()
+{
+    settingsDialog->loadSettings();
+    settingsDialog->applyToUi();
+    if(settingsDialog->exec() == QDialog::Accepted)
+    {
+        settingsDialog->applyFromUi();
+        settingsDialog->saveSettings();
+
+        // Apply smooth scrolling immediately
+        scrollItem->setSmoothScrollEnabled(settingsDialog->smoothScrolling());
+
+        showMsg("Settings saved.", 2);
+    }
 }
 
 void QGraphicsManagaView::closeEvent(QCloseEvent *event)
