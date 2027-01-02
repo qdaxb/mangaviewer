@@ -67,7 +67,7 @@ void ViewerOpenFileCommand::execute(QGraphicsManagaView *viewer)
     }
     QFileDialog dialog(0,("Open File"),
                        path,
-                       QObject::tr("Supported types (*.png *.jpg *.jpeg *.bmp *.zip *.rar *.7z)"));
+                       QObject::tr("Supported types (*.png *.jpg *.jpeg *.bmp *.zip *.cbz *.rar *.cbr *.7z *.cb7)"));
     dialog.setOption(QFileDialog::DontUseNativeDialog);
     dialog.setViewMode(QFileDialog::Detail);
     dialog.setFileMode(QFileDialog::ExistingFile);

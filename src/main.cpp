@@ -14,6 +14,16 @@ int main(int argc, char *argv[])
     //QTextCodec::setCodecForTr(QTextCodec::codecForName("utf-8"));
     QGraphicsManagaView w;
 
+    // CLI: mangaviewer [file-or-folder]  (overrides last-read folder)
+    QStringList args = a.arguments();
+    for (int i = 1; i < args.size(); ++i) {
+        const QString &arg = args.at(i);
+        if (arg.startsWith(QLatin1Char('-')))
+            continue;
+        w.load(arg);
+        break;
+    }
+
     w.show();
 //    SettingsDialog dialog;
 //    dialog.show();
