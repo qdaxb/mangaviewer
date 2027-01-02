@@ -16,6 +16,7 @@
 #include "zipfileloader.h"
 #include <QMimeData>
 #include <QWidget>
+#include <QDialog>
 #include <QTextCodec>
 #include "qgraphicssimplebackgroundtextitem.h"
 #include "shortcutmanager.h"
@@ -23,6 +24,8 @@
 #include <QSpinBox>
 #include "gotodialog.h"
 #include <QDesktopWidget>
+#include <QDir>
+#include <QTimer>
 QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     QWidget(parent),
     ui(new Ui::QGraphicsManagaView),scene(),pageViewers(),pageIndexs(),fileManager(),rate(1),
@@ -56,6 +59,11 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     connect(shortcutManager,SIGNAL(registerGlobalShortcutFailed(QKeySequence&)),this,SLOT(registerGlobalShortcutFailed(QKeySequence&)));
     shortcutManager->loadFromXmlFile(QApplication::applicationDirPath ()+"/shortcuts.xml");
 
+    settingsDialog = new SettingsDialog(this);
+    connect(settingsDialog, SIGNAL(settingsApplied()), this, SLOT(applyDisplaySettings()));
+    settingsDialog->loadSettings();
+    applyDisplaySettings();
+
     setting.beginGroup("normal");
     if(setting.value("noborder").toBool())
         this->setWindowFlags(Qt::FramelessWindowHint);
@@ -84,6 +92,7 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     setting.endGroup();
 
     scrollItem->setVisibleArea(this->width(),this->height());
+    bool loadedFolder=false;
     if(folder!="")
     {
 
@@ -92,9 +101,26 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
         {
             scrollItem->setTotalItemCount(pageManager->size());
             init(file);
+            loadedFolder=true;
         }
     }
-    else
+    if(!loadedFolder && folder.isEmpty())
+    {
+        const QStringList mangaFolders=settingsDialog->mangaFolders();
+        for(const QString &mangaFolder : mangaFolders)
+        {
+            if(!QDir(mangaFolder).exists())
+                continue;
+            if(load(mangaFolder)!=-1)
+            {
+                scrollItem->setTotalItemCount(pageManager->size());
+                init(0);
+                loadedFolder=true;
+                break;
+            }
+        }
+    }
+    if(!loadedFolder)
     {
         showMsg("Axb's MangaViewer - double click to load file.",-1);
     }
@@ -106,6 +132,8 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
 
     if((width>0)&&(height>0))
         this->resize(width,height);
+    // Re-apply after resize so startFullscreen wins over saved window size.
+    applyDisplaySettings();
 }
 
 
@@ -249,6 +277,9 @@ QString QGraphicsManagaView::currentPath()
 
 void QGraphicsManagaView::go(qreal step)
 {
+    Q_UNUSED(step);
+    if(pageManager->size()==0 || scrollItem->currentImageIndex()<0)
+        return;
     int delta = 0-(scrollItem->currentItemSize().height()/moveStep);
     if(scrollItem->isSmoothScrollEnabled())
         scrollItem->smoothScrollBy(delta);
@@ -465,6 +496,9 @@ int QGraphicsManagaView::gotoDialog()
 
 void QGraphicsManagaView::back(qreal step)
 {
+    Q_UNUSED(step);
+    if(pageManager->size()==0 || scrollItem->currentImageIndex()<0)
+        return;
     int delta = scrollItem->currentItemSize().height()/moveStep;
     if(scrollItem->isSmoothScrollEnabled())
         scrollItem->smoothScrollBy(delta);
@@ -496,6 +530,7 @@ int QGraphicsManagaView::gotoPage(int page)
     scrollItem->scrollToCell(page,0,0,0);
     scrollItem->updateView();
     updateProgressBar();
+    return 0;
 }
 
 void QGraphicsManagaView::dropEvent(QDropEvent *event)
@@ -669,9 +704,20 @@ void QGraphicsManagaView::keyReleaseEvent(QKeyEvent *event)
 
 void QGraphicsManagaView::keyPressEvent(QKeyEvent *event)
 {
+    // Settings shortcut: Ctrl+Comma
+    if(event->modifiers().testFlag(Qt::ControlModifier) && event->key() == Qt::Key_Comma)
+    {
+        openSettings();
+        return;
+    }
+
     if(event->key()==Qt::Key_AltGr||event->key()==Qt::Key_Alt)
         altKey=true;
     QString keySequence=getKeySequence(event).toString().toUpper();
+    // Modifier-only presses (Ctrl before Comma, etc.) produce an empty sequence.
+    // Skip them so they do not log "execute an empty command!".
+    if(keySequence.isEmpty())
+        return;
     bool ok;
     int tryStep=keySequence.toInt(&ok);
     if(ok)
@@ -685,20 +731,78 @@ void QGraphicsManagaView::keyPressEvent(QKeyEvent *event)
         shortcutManager->getCommand(keySequence)->execute(this);
 }
 
+void QGraphicsManagaView::openSettings()
+{
+    settingsDialog->loadSettings();
+    settingsDialog->applyToUi();
+    // Persistence is the dialog's job (Apply/OK emit settingsApplied).
+    if(settingsDialog->exec() == QDialog::Accepted)
+    {
+        // Safety net if the dialog accepted without emitting settingsApplied.
+        applyDisplaySettings();
+        showMsg("Settings saved.", 2);
+    }
+}
+
+void QGraphicsManagaView::applyDisplaySettings()
+{
+    scrollItem->setSmoothScrollEnabled(settingsDialog->smoothScrolling());
+
+    // showFullScreen() before the first show() can lose to main()'s w.show(),
+    // and raw xvfb has no WM to honor fullscreen hints — set geometry too.
+    auto applyFullscreen = [this]() {
+        if(settingsDialog->startFullscreen())
+        {
+            const QRect screenRect = QApplication::desktop()->screenGeometry(this);
+            setGeometry(screenRect);
+            showFullScreen();
+        }
+        else if(isFullScreen())
+        {
+            showNormal();
+        }
+    };
+    if(isVisible())
+        applyFullscreen();
+    else
+        QTimer::singleShot(0, this, applyFullscreen);
+
+    scrollItem->setFitWidth(settingsDialog->fitWidth());
+    scrollItem->setMaxWidth(settingsDialog->maxWidth());
+    scrollItem->setHorizontalPageSpacing(settingsDialog->hPageSpacing());
+    scrollItem->setVerticalPageSpacing(settingsDialog->vPageSpacing());
+
+    if(pageManager->size()>0)
+        scrollItem->updateView();
+}
+
 void QGraphicsManagaView::closeEvent(QCloseEvent *event)
 {
-    setting.beginGroup("normal");
-    setting.setValue("noborder",this->windowFlags().testFlag(Qt::FramelessWindowHint));
-    setting.setValue("backgroundOpacity",backgroundOpacity);
-    setting.setValue("foregroundOpacity",foregroundOpacity);
-    setting.setValue("splitPage",pageManager->splitMode()==PageManager::SPLIT_AUTO);
-    setting.setValue("transformationmode",transformationMode);
-    setting.setValue("moveStep",moveStep);
-    setting.endGroup();
-    setting.beginGroup("lastread");
-    setting.setValue("lastfolder",fileManager.currentFolder());
-    setting.setValue("lastfile",scrollItem->currentRow());
-    setting.setValue("width",savedSize.width());
-    setting.setValue("height",savedSize.height());
-    setting.endGroup();
+    Q_UNUSED(event);
+    // Do not sync() the long-lived startup QSettings cache — it can drop
+    // [Display]/[MangaFolders] written by the settings dialog.
+    const QString iniPath=QApplication::applicationDirPath()+"/settings.ini";
+    {
+        QSettings s(iniPath, QSettings::IniFormat);
+        s.beginGroup("normal");
+        s.setValue("noborder",this->windowFlags().testFlag(Qt::FramelessWindowHint));
+        s.setValue("backgroundOpacity",backgroundOpacity);
+        s.setValue("foregroundOpacity",foregroundOpacity);
+        s.setValue("splitPage",pageManager->splitMode()==PageManager::SPLIT_AUTO);
+        s.setValue("transformationmode",transformationMode);
+        s.setValue("moveStep",moveStep);
+        s.endGroup();
+        s.beginGroup("lastread");
+        s.setValue("lastfolder",fileManager.currentFolder());
+        s.setValue("lastfile",scrollItem->currentRow());
+        s.setValue("width",savedSize.width());
+        s.setValue("height",savedSize.height());
+        s.endGroup();
+        s.sync();
+    }
+    // Refresh the member cache from disk so ~QSettings() does not clobber Display.
+    QSettings fresh(iniPath, QSettings::IniFormat);
+    const QStringList keys=fresh.allKeys();
+    for(const QString &key : keys)
+        setting.setValue(key, fresh.value(key));
 }

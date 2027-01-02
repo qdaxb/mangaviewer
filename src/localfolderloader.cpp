@@ -14,17 +14,20 @@ QStringList LocalFolderLoader::fileList()
 int LocalFolderLoader::open()
 {
     //do nothing
+    return 0;
 }
 
 int LocalFolderLoader::open(QString path)
 {
     delete folder;
     folder=new QDir(path);
+    return 0;
 }
 
 int LocalFolderLoader::close()
 {
     //do nothing
+    return 0;
 }
 
 QByteArray LocalFolderLoader::loadFile(QString fileName)

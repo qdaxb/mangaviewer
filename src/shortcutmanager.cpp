@@ -2,6 +2,8 @@
 #include <QtXml/QDomElement>
 #include <QtXml/QDomDocument>
 #include <QFile>
+#include <QDir>
+#include <QCoreApplication>
 #include "commandregistry.h"
 #include <QDebug>
 #include "qxtglobalshortcut.h"
@@ -10,26 +12,53 @@ ShortcutManager::ShortcutManager():mShortcuts(),mGlobalShortcuts()
 {
 }
 
-void ShortcutManager::globalShortcutActived(QxtGlobalShortcut *shortcut)
+void ShortcutManager::globalShortcutActived()
 {
-    if(mGlobalShortcuts.contains(shortcut))
+    QxtGlobalShortcut *shortcut = qobject_cast<QxtGlobalShortcut*>(sender());
+    if(shortcut && mGlobalShortcuts.contains(shortcut))
         mGlobalShortcuts[shortcut]->execute(mViewer);
 }
 
+void ShortcutManager::installDefaultShortcuts()
+{
+    // Built-in map used when shortcuts.xml cannot be found beside the binary.
+    struct DefaultBinding {
+        const char *command;
+        const char *key;
+    };
+    static const DefaultBinding defaults[] = {
+        {"Go", "Space"},
+        {"Go", "Down"},
+        {"Back", "Backspace"},
+        {"Back", "Up"},
+        {"OpenFile", "O"},
+        {"Close", "Q"},
+        {"Close", "Esc"},
+        {"ToggleHelpMessage", "H"},
+        {"NextPage", "N"},
+        {"NextPage", "Enter"},
+        {"PreviousPage", "M"},
+        {"GotoPage", "G"},
+        {"ToggleProgressBar", "P"},
+        {"ToggleSplitPage", "Tab"},
+        {"FitImage", "F"},
+    };
+    for (const DefaultBinding &binding : defaults) {
+        mShortcuts[QString::fromLatin1(binding.key).toUpper()] =
+            CommandRegistry::get(QString("Viewer") + binding.command + "Command");
+    }
+    qDebug() << "installed built-in default shortcuts";
+}
 
-void ShortcutManager::loadFromXmlFile(QString fileName)
+bool ShortcutManager::loadShortcutsFromFile(const QString &fileName)
 {
     QDomDocument doc("shortcut");
     QFile file(fileName);
     if (!file.open(QIODevice::ReadOnly))
-    {
-        qDebug()<<"error load shortcut file";
-        qDebug()<<file.fileName();
-        return;
-    }
+        return false;
     if (!doc.setContent(&file)) {
         file.close();
-        return;
+        return false;
     }
     file.close();
 
@@ -54,12 +83,14 @@ void ShortcutManager::loadFromXmlFile(QString fileName)
                     {
                         qDebug()<<"register success:"<<seq;
                         mGlobalShortcuts[shortCut]=CommandRegistry::get("Viewer"+command+"Command");
-                        QObject::connect(shortCut,SIGNAL(activated(QxtGlobalShortcut*)),this,SLOT(globalShortcutActived(QxtGlobalShortcut*)));
+                        QObject::connect(shortCut,SIGNAL(activated()),this,SLOT(globalShortcutActived()));
                     }
                     else
                     {
                         qDebug()<<"register failed:"<<seq;
-                       emit registerGlobalShortcutFailed(seq);
+                        // Non-fatal: local shortcuts still work; X11 stub often fails here.
+                        emit registerGlobalShortcutFailed(seq);
+                        delete shortCut;
                     }
 
                 }
@@ -73,6 +104,30 @@ void ShortcutManager::loadFromXmlFile(QString fileName)
         }
         child = child.nextSiblingElement();
     }
+    return true;
+}
+
+
+void ShortcutManager::loadFromXmlFile(QString fileName)
+{
+    QString appDir = QCoreApplication::applicationDirPath();
+    QStringList candidates;
+    candidates << fileName;
+    candidates << (appDir + "/resources/shortcuts.xml");
+    candidates << QDir(appDir).filePath("resources/shortcuts.xml");
+
+    for (const QString &candidate : candidates) {
+        if (candidate.isEmpty())
+            continue;
+        if (loadShortcutsFromFile(candidate)) {
+            qDebug() << "loaded shortcut file" << candidate;
+            return;
+        }
+    }
+
+    qDebug()<<"error load shortcut file";
+    qDebug()<<fileName;
+    installDefaultShortcuts();
 }
 
 
