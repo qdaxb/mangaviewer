@@ -45,7 +45,7 @@ void ViewerOpenFileCommand::execute(QGraphicsManagaView *viewer)
             qDebug()<<parent;
             path=parent.absolutePath();
             QStringList list=parent.entryList(QDir::AllEntries|QDir::NoDotAndDotDot,QDir::LocaleAware|QDir::Name);
-            qSort(list.begin(),list.end(),fileNameSort);
+            std::sort(list.begin(),list.end(),fileNameSort);
             int i=list.indexOf(fileInfo.fileName());
             if(i!=-1)
             {

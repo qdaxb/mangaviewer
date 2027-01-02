@@ -33,6 +33,9 @@ void PageManager::releaseImage(int index)
 
 int PageManager::size()
 {
+    if(mSplitMode==SPLIT_NONE)
+        return mFileManager->size();
+    // SPLIT_AUTO / SPLIT_ALL: pageIndexOfFile / fileIndexOfPage still use * mColumnCount
     return mFileManager->size()*mColumnCount;
 }
 
@@ -135,6 +138,7 @@ int PageManager::calucatePageCount(int fileIndex)
     if(mSplitMode==SPLIT_NONE)
         return 1;
     Q_ASSERT(0);
+    return 0;
 
 }
 

@@ -4,6 +4,7 @@
 #include <QStack>
 #include <QList>
 #include <QDebug>
+#include <algorithm>
 #include "zipfileloader.h"
 #include "localfolderloader.h"
 #include "common.h"
@@ -150,7 +151,7 @@ int FileManager::loadFromZipFile(QString path)
     folderStack->push(currentFolderLoader);
     fileListInCurrentFolder->clear();
     QStringList files=currentFolderLoader->fileList();
-    qSort(files.begin(),files.end(),fileNameLessThan);
+    std::sort(files.begin(),files.end(),fileNameLessThan);
     for(int i=0;i<files.size();i++)
     {
         if(isSuffixAcceptable( files.at(i).split('.').last()))
@@ -165,7 +166,7 @@ int FileManager::loadFromFolder(QString path)
     this->folderStack->push(currentFolderLoader);
     this->fileListInCurrentFolder->clear();
     QStringList files=currentFolderLoader->fileList();
-    qSort(files.begin(),files.end(),fileNameLessThan);
+    std::sort(files.begin(),files.end(),fileNameLessThan);
     for(int i=0;i<files.size();i++)
     {
         if(isSuffixAcceptable( files.at(i).split('.').last()))
@@ -179,7 +180,7 @@ int FileManager::loadFromFolder(QString path)
 
 QList<QString> &FileManager::list()
 {
-    return (QList<QString> &)fileListInCurrentFolder;
+    return *fileListInCurrentFolder;
 }
 
 int FileManager::size()
