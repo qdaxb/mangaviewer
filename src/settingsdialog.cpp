@@ -9,6 +9,8 @@
 #include <QDomDocument>
 #include <QMap>
 #include <QVector>
+#include <QPalette>
+#include <QStyleFactory>
 #include <algorithm>
 
 namespace {
@@ -65,7 +67,7 @@ SettingsDialog::SettingsDialog(QWidget *parent) :
     QDialog(parent),
     ui(new Ui::SettingsDialog),
     m_setting(QApplication::applicationDirPath() + "/settings.ini", QSettings::IniFormat),
-    m_fitWidth(false),
+    m_fitWidth(true),
     m_smoothScrolling(true),
     m_startFullscreen(false),
     m_maxWidth(1209),
@@ -101,6 +103,23 @@ void SettingsDialog::setupReadableStyle()
 {
     setAttribute(Qt::WA_TranslucentBackground, false);
     setAutoFillBackground(true);
+    if (QStyle *fusion = QStyleFactory::create(QStringLiteral("Fusion"))) {
+        setStyle(fusion);
+        const auto children = findChildren<QWidget*>();
+        for (QWidget *child : children)
+            child->setStyle(fusion);
+    }
+
+    QPalette pal = palette();
+    pal.setColor(QPalette::Window, QColor("#f4f4f1"));
+    pal.setColor(QPalette::WindowText, QColor("#1a1a1a"));
+    pal.setColor(QPalette::Base, QColor("#ffffff"));
+    pal.setColor(QPalette::Text, QColor("#1a1a1a"));
+    pal.setColor(QPalette::Button, QColor("#e6e6e2"));
+    pal.setColor(QPalette::ButtonText, QColor("#1a1a1a"));
+    pal.setColor(QPalette::Highlight, QColor("#3a6ea5"));
+    pal.setColor(QPalette::HighlightedText, QColor("#ffffff"));
+    setPalette(pal);
 
     const QString style = QStringLiteral(
         "SettingsDialog {"
@@ -132,6 +151,11 @@ void SettingsDialog::setupReadableStyle()
         "  border: 1px solid #8a8a8a;"
         "  padding: 2px;"
         "}"
+        "QSpinBox::up-button, QSpinBox::down-button {"
+        "  background-color: #e6e6e2;"
+        "  border: 1px solid #8a8a8a;"
+        "  width: 16px;"
+        "}"
         "QListWidget, QTextEdit {"
         "  background-color: #ffffff;"
         "  color: #1a1a1a;"
@@ -152,10 +176,22 @@ void SettingsDialog::setupReadableStyle()
         "  background-color: #c0c0bc;"
         "}"
         "QDialogButtonBox QPushButton {"
-        "  min-width: 72px;"
+        "  min-width: 80px;"
+        "  background-color: #e6e6e2;"
+        "  color: #1a1a1a;"
         "}"
     );
     setStyleSheet(style);
+
+    const QString buttonStyle = QStringLiteral(
+        "QPushButton { background-color: #e6e6e2; color: #1a1a1a;"
+        "  border: 1px solid #8a8a8a; padding: 4px 12px; min-width: 80px; }"
+        "QPushButton:hover { background-color: #d2d2ce; }"
+        "QPushButton:pressed { background-color: #c0c0bc; }");
+    for (QAbstractButton *btn : ui->buttonBox->buttons()) {
+        btn->setAutoFillBackground(true);
+        btn->setStyleSheet(buttonStyle);
+    }
 }
 
 void SettingsDialog::loadSettings()
@@ -164,7 +200,7 @@ void SettingsDialog::loadSettings()
     m_setting.sync();
 
     m_setting.beginGroup("Display");
-    m_fitWidth = m_setting.value("fitWidth", false).toBool();
+    m_fitWidth = m_setting.value("fitWidth", true).toBool();
     m_smoothScrolling = m_setting.value("smoothScrolling", true).toBool();
     m_startFullscreen = m_setting.value("startFullscreen", false).toBool();
     m_maxWidth = m_setting.value("maxWidth", 1209).toInt();
@@ -278,8 +314,13 @@ void SettingsDialog::onButtonClicked(QAbstractButton *button)
         QMessageBox msg(QMessageBox::Information, QStringLiteral("Settings"),
                         QStringLiteral("Settings applied successfully."),
                         QMessageBox::Ok, this);
-        msg.setStyleSheet(styleSheet());
         msg.setAttribute(Qt::WA_TranslucentBackground, false);
+        msg.setAutoFillBackground(true);
+        msg.setStyleSheet(QStringLiteral(
+            "QMessageBox { background-color: #f4f4f1; color: #1a1a1a; }"
+            "QLabel { color: #1a1a1a; background-color: #f4f4f1; }"
+            "QPushButton { background-color: #e6e6e2; color: #1a1a1a;"
+            "  border: 1px solid #8a8a8a; padding: 4px 12px; min-width: 72px; }"));
         msg.exec();
     }
 }

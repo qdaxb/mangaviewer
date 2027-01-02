@@ -278,7 +278,7 @@ QString QGraphicsManagaView::currentPath()
 void QGraphicsManagaView::go(qreal step)
 {
     Q_UNUSED(step);
-    if(pageManager->size()==0)
+    if(pageManager->size()==0 || scrollItem->currentImageIndex()<0)
         return;
     int delta = 0-(scrollItem->currentItemSize().height()/moveStep);
     if(scrollItem->isSmoothScrollEnabled())
@@ -497,7 +497,7 @@ int QGraphicsManagaView::gotoDialog()
 void QGraphicsManagaView::back(qreal step)
 {
     Q_UNUSED(step);
-    if(pageManager->size()==0)
+    if(pageManager->size()==0 || scrollItem->currentImageIndex()<0)
         return;
     int delta = scrollItem->currentItemSize().height()/moveStep;
     if(scrollItem->isSmoothScrollEnabled())
@@ -714,6 +714,10 @@ void QGraphicsManagaView::keyPressEvent(QKeyEvent *event)
     if(event->key()==Qt::Key_AltGr||event->key()==Qt::Key_Alt)
         altKey=true;
     QString keySequence=getKeySequence(event).toString().toUpper();
+    // Modifier-only presses (Ctrl before Comma, etc.) produce an empty sequence.
+    // Skip them so they do not log "execute an empty command!".
+    if(keySequence.isEmpty())
+        return;
     bool ok;
     int tryStep=keySequence.toInt(&ok);
     if(ok)

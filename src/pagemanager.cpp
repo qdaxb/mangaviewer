@@ -62,12 +62,18 @@ int PageManager::setPath(QString path)
 
 void PageManager::loadFromFile(int fileIndex)
 {
-    int imageIndex=fileIndex;
     QByteArray data=mFileManager->loadData(fileIndex);
     if(data.isNull()||data.isEmpty())
         return;
     QImage image;
     image.loadFromData(data);
+
+    if(mSplitMode==SPLIT_NONE)
+    {
+        if(!mImages.contains(fileIndex))
+            mImages[fileIndex]=new QImage(image);
+        return;
+    }
 
     qreal columnWidth=image.width()/mColumnCount;
     int startIndex=pageIndexOfFile(fileIndex);
@@ -95,17 +101,15 @@ void PageManager::loadFromFile(int fileIndex)
 
 int PageManager::pageIndexOfFile(int fileIndex)
 {
-    //    if(mSplitMode==SPLIT_NONE)
-    //        return fileIndex;
-    //    else
+    if(mSplitMode==SPLIT_NONE)
+        return fileIndex;
     return fileIndex*mColumnCount;
 }
 
 int PageManager::fileIndexOfPage(int pageIndex)
 {
-    //    if(mSplitMode==SPLIT_NONE)
-    //        return pageIndex;
-    //    else
+    if(mSplitMode==SPLIT_NONE)
+        return pageIndex;
     return pageIndex/mColumnCount;
 }
 

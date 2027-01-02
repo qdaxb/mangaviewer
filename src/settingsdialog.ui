@@ -52,7 +52,7 @@
        <item row="3" column="1">
         <widget class="QSpinBox" name="spinMaxWidth">
          <property name="minimum">
-          <number>100</number>
+          <number>0</number>
          </property>
          <property name="maximum">
           <number>4096</number>
