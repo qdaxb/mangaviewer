@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QTreeView>
+#include <QtGlobal>
 
 namespace {
 
@@ -46,7 +47,11 @@ QString runtimeConfigFile(const QString &fileName)
     static QString cachedDir;
     if (cachedDir.isEmpty()) {
         const QString appDir = QCoreApplication::applicationDirPath();
-        if (directoryIsWritable(appDir)) {
+        // AppImage FUSE mounts are read-only. APPIMAGE_EXTRACT_AND_RUN unpacks
+        // to a writable temp dir, which would otherwise look portable and lose
+        // settings when the extract directory is deleted.
+        const bool runningAsAppImage = qEnvironmentVariableIsSet("APPIMAGE");
+        if (!runningAsAppImage && directoryIsWritable(appDir)) {
             cachedDir = appDir;
         } else {
             if (QCoreApplication::applicationName().isEmpty())
