@@ -1,5 +1,9 @@
 #include "qgraphicsgridscrollitem.h"
 #include <QDebug>
+#include <QGraphicsPixmapItem>
+#include <QPixmap>
+#include <QImage>
+#include <algorithm>
 QGraphicsGridScrollItem::QGraphicsGridScrollItem(QGraphicsItem *parent):QGraphicsItem(parent),mShowingCells(),mShowingItems(),mCacheItems(),mVisibleSize(),mColumnCount(1),rowHeights()
 {
     this->setFlag(this->ItemClipsChildrenToShape);
@@ -19,6 +23,97 @@ QGraphicsGridScrollItem::QGraphicsGridScrollItem(QGraphicsItem *parent):QGraphic
     m_currentScrollTop = 0;
     m_smoothScrollStartTop = 0;
     m_smoothScrollTargetTop = 0;
+    m_fitWidth = true;
+    m_maxWidth = 0;
+    m_hPageSpacing = 0;
+    m_vPageSpacing = 0;
+}
+
+void QGraphicsGridScrollItem::invalidateLayoutCache()
+{
+    mNeedResize = true;
+    rowHeights.clear();
+}
+
+void QGraphicsGridScrollItem::setFitWidth(bool enabled)
+{
+    if(m_fitWidth == enabled)
+        return;
+    m_fitWidth = enabled;
+    invalidateLayoutCache();
+}
+
+void QGraphicsGridScrollItem::setMaxWidth(int maxWidth)
+{
+    if(m_maxWidth == maxWidth)
+        return;
+    m_maxWidth = maxWidth;
+    invalidateLayoutCache();
+}
+
+void QGraphicsGridScrollItem::setHorizontalPageSpacing(int pixels)
+{
+    if(m_hPageSpacing == pixels)
+        return;
+    m_hPageSpacing = pixels;
+    invalidateLayoutCache();
+}
+
+void QGraphicsGridScrollItem::setVerticalPageSpacing(int pixels)
+{
+    if(m_vPageSpacing == pixels)
+        return;
+    m_vPageSpacing = pixels;
+    invalidateLayoutCache();
+}
+
+int QGraphicsGridScrollItem::pageDisplayWidth(int imageWidth) const
+{
+    int targetWidth;
+    if(m_fitWidth)
+        targetWidth = mVisibleSize.width();
+    else
+        targetWidth = std::max(1, imageWidth);
+
+    if(m_maxWidth > 0)
+        targetWidth = std::min(targetWidth, m_maxWidth);
+
+    return std::max(1, targetWidth);
+}
+
+int QGraphicsGridScrollItem::contentHeight() const
+{
+    if(mTotalItemCount <= 0)
+        return 0;
+
+    // Estimate from cached aspect ratios so smoothScrollTo() does not force-load
+    // every page. Fall back to a permissive bound when the cache is empty.
+    qreal avgRatio = 0;
+    int known = 0;
+    for(auto it = rowHeights.constBegin(); it != rowHeights.constEnd(); ++it)
+    {
+        avgRatio += it.value();
+        known++;
+    }
+
+    int displayWidth = pageDisplayWidth(mVisibleSize.width());
+    if(m_fitWidth && mColumnCount > 1)
+    {
+        int usableWidth = mVisibleSize.width() - m_hPageSpacing * (mColumnCount - 1);
+        displayWidth = std::max(1, usableWidth / mColumnCount);
+        if(m_maxWidth > 0)
+            displayWidth = std::min(displayWidth, m_maxWidth);
+    }
+
+    if(known == 0)
+    {
+        // Permissive: allow scrolling roughly one viewport per row until ratios exist.
+        return std::max(mVisibleSize.height(), 1) * mTotalItemCount;
+    }
+
+    avgRatio /= known;
+    int perRow = (int)(avgRatio * displayWidth) + m_vPageSpacing;
+    return std::max(0, perRow) * mTotalItemCount;
 }
 
 QRectF QGraphicsGridScrollItem::boundingRect() const
@@ -109,7 +204,14 @@ QImage *QGraphicsGridScrollItem::getImage(int index)
 
 QSize QGraphicsGridScrollItem::currentItemSize()
 {
-    return getOrCreateItemAt(mShowingCells.top(),0)->boundingRect().size().toSize();
+    if(mTotalItemCount==0)
+        return mVisibleSize.isEmpty() ? QSize(1,1) : mVisibleSize;
+
+    QGraphicsPixmapItem *item=getOrCreateItemAt(mShowingCells.top(),0);
+    QSize size=item->boundingRect().size().toSize();
+    if(size.width()==0)
+        return mVisibleSize.isEmpty() ? QSize(1,1) : mVisibleSize;
+    return size;
 }
 
 
@@ -121,7 +223,6 @@ void QGraphicsGridScrollItem::placeToCell(QGraphicsPixmapItem *item, int row, in
 
 void QGraphicsGridScrollItem::createShowingItems()
 {
-    qreal columnWidth=mVisibleSize.width()/mColumnCount;
     for(int row=mShowingCells.top();row<=mShowingCells.bottom();row++)
     {
         for(int j=0;j<mColumnCount;j++)
@@ -136,8 +237,9 @@ void QGraphicsGridScrollItem::createShowingItems()
 
                     image=new QImage(QSize(this->mVisibleSize.width(),1),QImage::Format_RGB16);
                 }
+                int targetWidth=pageDisplayWidth(image->width());
                 if(mMode==Qt::SmoothTransformation)
-                    item->setPixmap(QPixmap::fromImage(*image).scaledToWidth(this->mVisibleSize.width(),Qt::SmoothTransformation));
+                    item->setPixmap(QPixmap::fromImage(*image).scaledToWidth(targetWidth,Qt::SmoothTransformation));
                 else
                     item->setPixmap(QPixmap::fromImage(*image));
                 item->setData(1,0);
@@ -194,7 +296,10 @@ QGraphicsPixmapItem *QGraphicsGridScrollItem::getOrCreateItemAt(int row, int col
 
 void QGraphicsGridScrollItem::itemWidthTo(QGraphicsPixmapItem *item, int width)
 {
-    item->setScale(width/item->boundingRect().width());
+    qreal itemWidth=item->boundingRect().width();
+    if(itemWidth==0)
+        return;
+    item->setScale(width/itemWidth);
 }
 
 void QGraphicsGridScrollItem::calucatePosition()
@@ -271,13 +376,15 @@ void QGraphicsGridScrollItem::layout()
     int xpos,ypos;
     //xpos=mOffset.x();
     ypos=mScrollArea.top();
-    int columnWidth=mVisibleSize.width()/mColumnCount;
+    int hSpacing = (mColumnCount > 1) ? m_hPageSpacing : 0;
+    int usableWidth = mVisibleSize.width() - hSpacing * std::max(0, mColumnCount - 1);
+    int columnWidth = mColumnCount > 0 ? usableWidth / mColumnCount : mVisibleSize.width();
     for(int i=mShowingCells.top();i<=mShowingCells.bottom();i++)
     {
         for(int j=0;j<mColumnCount;j++)
         {
             int column=mLayoutMethod.testFlag(RIGHT_TO_LEFT)?mColumnCount-j:j;
-            int xpos=column*columnWidth;
+            xpos=column*(columnWidth + hSpacing);
             QGraphicsPixmapItem *item=getOrCreateItemAt(i,j);
 
             if(item==NULL)
@@ -288,7 +395,10 @@ void QGraphicsGridScrollItem::layout()
             item->setZValue(1);
             //item->setOpacity(0.4);
             item->setPos(xpos,ypos);
-            itemWidthTo(item,mVisibleSize.width());
+            int targetWidth=pageDisplayWidth((int)item->boundingRect().width());
+            // When fitWidth is false the pixmap may still be native-sized; scale to target.
+            // When fitWidth is true / SmoothTransformation already baked the size, scale ~1.
+            itemWidthTo(item, targetWidth);
         }
         ypos+=rowHeight(i);
     }
@@ -314,6 +424,11 @@ void QGraphicsGridScrollItem::updateView()
 
 void QGraphicsGridScrollItem::clear()
 {
+    if(m_smoothScrollTimer && m_smoothScrollTimer->isActive())
+        m_smoothScrollTimer->stop();
+    m_currentScrollTop = 0;
+    m_smoothScrollStartTop = 0;
+    m_smoothScrollTargetTop = 0;
 
     QList<QGraphicsItem *> items=this->childItems();
     for(int i=0;i<items.size();i++)
@@ -340,6 +455,8 @@ void QGraphicsGridScrollItem::paint(QPainter *painter, const QStyleOptionGraphic
 
 void QGraphicsGridScrollItem::scrollToCell(int row, int column, int offsetx, int offsety)
 {
+    if(m_smoothScrollTimer && m_smoothScrollTimer->isActive())
+        m_smoothScrollTimer->stop();
     row=std::max(row,0);
     row=std::min(row,mTotalItemCount/mColumnCount-1);
     mShowingCells.setTop(row);
@@ -348,14 +465,19 @@ void QGraphicsGridScrollItem::scrollToCell(int row, int column, int offsetx, int
     mScrollArea.setLeft(offsetx);
     mScrollArea.setTop(offsety);
     m_currentScrollTop = offsety;
+    m_smoothScrollStartTop = offsety;
+    m_smoothScrollTargetTop = offsety;
     //recoveryItems();
 }
 
 void QGraphicsGridScrollItem::scrollBy(int offsetx, int offsety)
 {
+    if(m_smoothScrollTimer && m_smoothScrollTimer->isActive())
+        m_smoothScrollTimer->stop();
 
-    mScrollArea.setLeft(offsetx);
+    mScrollArea.setLeft(mScrollArea.left()+offsetx);
     mScrollArea.setTop(mScrollArea.top()+offsety);
+    m_currentScrollTop = mScrollArea.top();
 }
 
 void QGraphicsGridScrollItem::smoothScrollTo(int targetTop, int durationMs)
@@ -363,6 +485,16 @@ void QGraphicsGridScrollItem::smoothScrollTo(int targetTop, int durationMs)
     // Stop any running animation
     if(m_smoothScrollTimer->isActive())
         m_smoothScrollTimer->stop();
+
+    // This scroll model uses negative tops when content moves up (user scrolls down).
+    // Clamp to valid content bounds: [-max(0, contentHeight-visibleHeight), 0].
+    int maxOffset = std::max(0, contentHeight() - mVisibleSize.height());
+    int minTop = -maxOffset;
+    int maxTop = 0;
+    if(targetTop < minTop)
+        targetTop = minTop;
+    if(targetTop > maxTop)
+        targetTop = maxTop;
 
     m_smoothScrollStartTop = m_currentScrollTop;
     m_smoothScrollTargetTop = targetTop;
@@ -411,12 +543,9 @@ QRect QGraphicsGridScrollItem::showingItemRect()
 
 int QGraphicsGridScrollItem::rowHeight(int row)
 {
-    qreal columnWidth=mVisibleSize.width()/mColumnCount;
-//    if(rowHeights.contains(row))
-//        return rowHeights[row]*columnWidth;
-//    else
     {
         qreal height=0;
+        int imageWidthForRatio=0;
 
 
         for(int i=0;i<mColumnCount;i++)
@@ -426,12 +555,29 @@ int QGraphicsGridScrollItem::rowHeight(int row)
             if(image==NULL||image->isNull())
             {
                 height=0;
+                imageWidthForRatio=0;
                 break;
             }
 
-            height=std::max(((qreal)image->height()/image->width()),(qreal)0);
+            qreal ratio=((qreal)image->height()/std::max(1, image->width()));
+            height=std::max(ratio,(qreal)0);
+            imageWidthForRatio=image->width();
         }
         rowHeights[row]=height;
-        return height*columnWidth;
+        if(height <= 0)
+            return 0;
+        int displayWidth=pageDisplayWidth(imageWidthForRatio > 0 ? imageWidthForRatio : mVisibleSize.width());
+        // For multi-column fit-width, each column uses a share of the view (minus h spacing).
+        if(m_fitWidth && mColumnCount > 1)
+        {
+            int hSpacing = m_hPageSpacing;
+            int usableWidth = mVisibleSize.width() - hSpacing * (mColumnCount - 1);
+            int columnWidth = usableWidth / mColumnCount;
+            displayWidth = columnWidth;
+            if(m_maxWidth > 0)
+                displayWidth = std::min(displayWidth, m_maxWidth);
+            displayWidth = std::max(1, displayWidth);
+        }
+        return (int)(height*displayWidth) + m_vPageSpacing;
     }
 }
