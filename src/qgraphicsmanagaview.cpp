@@ -26,10 +26,16 @@
 #include <QDesktopWidget>
 #include <QDir>
 #include <QTimer>
+#include "seriesresolver.h"
+#include "readingprogress.h"
+#include "librarywindow.h"
 QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     QWidget(parent),
     ui(new Ui::QGraphicsManagaView),scene(),pageViewers(),pageIndexs(),fileManager(),rate(1),
-    setting(runtimeConfigFile(QStringLiteral("settings.ini")),QSettings::IniFormat)
+    setting(runtimeConfigFile(QStringLiteral("settings.ini")),QSettings::IniFormat),
+    libraryWindow(0),
+    m_hasLoadedChapter(false),
+    progressSaveTimer(0)
 {
     ui->setupUi(this);
     ui->graphicsView->setScene(&scene);
@@ -64,6 +70,20 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     settingsDialog->loadSettings();
     applyDisplaySettings();
 
+    libraryWindow = new LibraryWindow(0);
+    connect(libraryWindow, &LibraryWindow::chapterActivated,
+            this, &QGraphicsManagaView::onChapterActivated);
+    connect(libraryWindow, &LibraryWindow::rootsChanged,
+            this, &QGraphicsManagaView::onLibraryRootsChanged);
+    connect(libraryWindow, &LibraryWindow::libraryClosed,
+            this, &QGraphicsManagaView::onLibraryClosed);
+
+    progressSaveTimer = new QTimer(this);
+    progressSaveTimer->setSingleShot(true);
+    progressSaveTimer->setInterval(400);
+    connect(progressSaveTimer, &QTimer::timeout,
+            this, &QGraphicsManagaView::onProgressSaveTimeout);
+
     setting.beginGroup("normal");
     if(setting.value("noborder").toBool())
         this->setWindowFlags(Qt::FramelessWindowHint);
@@ -95,31 +115,19 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     bool loadedFolder=false;
     if(folder!="")
     {
-
         int rtn=load(folder);
         if(rtn!=-1)
         {
-            scrollItem->setTotalItemCount(pageManager->size());
-            init(file);
+            // Prefer ReadingProgress; fall back to lastfile when no progress record.
+            const ChapterProgress prog =
+                ReadingProgress::instance()->chapterProgress(fileManager.currentFolder());
+            if(prog.chapterPath.isEmpty() || prog.lastReadMs <= 0)
+                init(pageManager->pageIndexOfFile(file));
             loadedFolder=true;
         }
     }
-    if(!loadedFolder && folder.isEmpty())
-    {
-        const QStringList mangaFolders=settingsDialog->mangaFolders();
-        for(const QString &mangaFolder : mangaFolders)
-        {
-            if(!QDir(mangaFolder).exists())
-                continue;
-            if(load(mangaFolder)!=-1)
-            {
-                scrollItem->setTotalItemCount(pageManager->size());
-                init(0);
-                loadedFolder=true;
-                break;
-            }
-        }
-    }
+    // When lastfolder is empty, do not auto-load Manga Folders roots.
+    // main() will open the library as the startup surface.
     if(!loadedFolder)
     {
         showMsg("Axb's MangaViewer - double click to load file.",-1);
@@ -137,12 +145,59 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
 }
 
 
+bool QGraphicsManagaView::isMangaFolderRoot(const QString &path) const
+{
+    QFileInfo pathInfo(path);
+    const QString canon = pathInfo.exists()
+            ? pathInfo.canonicalFilePath()
+            : pathInfo.absoluteFilePath();
+    if(canon.isEmpty())
+        return false;
+    const QStringList mangaFolders = settingsDialog->mangaFolders();
+    for(const QString &root : mangaFolders)
+    {
+        QFileInfo rootInfo(root);
+        const QString rootCanon = rootInfo.exists()
+                ? rootInfo.canonicalFilePath()
+                : rootInfo.absoluteFilePath();
+        if(!rootCanon.isEmpty() && rootCanon == canon)
+            return true;
+    }
+    return false;
+}
+
 int QGraphicsManagaView::load(QString fileorpath)
 {
     if(fileorpath=="")
         return -1;
+
+    const PathKind kind = SeriesResolver::classify(fileorpath);
+    if(isMangaFolderRoot(fileorpath) || kind == PathKind::LibraryContainer)
+    {
+        openLibrary();
+        return -1;
+    }
+
+    QString seriesPathIfSeries;
+    if(kind == PathKind::Series)
+        seriesPathIfSeries = fileorpath;
+
+    QString lastHint;
+    if(!seriesPathIfSeries.isEmpty())
+        lastHint = ReadingProgress::instance()->lastChapterForSeries(seriesPathIfSeries);
+
+    const QString resolved = SeriesResolver::resolveOpenPath(fileorpath, lastHint);
+    if(resolved.isEmpty())
+    {
+        if(kind == PathKind::Series)
+            showMsg("No chapters found: "+fileorpath,5);
+        else
+            showMsg("Can not load path: "+fileorpath,5);
+        return -1;
+    }
+
     scrollItem->clear();
-    int rtn=pageManager->setPath(fileorpath);
+    int rtn=pageManager->setPath(resolved);
 
     if(rtn==-1)
     {
@@ -155,14 +210,27 @@ int QGraphicsManagaView::load(QString fileorpath)
         showMsg("Folder has no images: "+fileorpath,5);
         return -1;
     }
-    QFileInfo file(fileorpath);
-    int index=-1;
-    if(file.isFile())
-        index= fileManager.indexOf(file.fileName());
-    if(index!=-1)
-        index=pageManager->pageIndexOfFile(index);
+
+    const QString seriesRoot = SeriesResolver::seriesRootForChapter(resolved);
+    fileManager.setSeriesRoot(seriesRoot.isEmpty() ? seriesPathIfSeries : seriesRoot);
+
+    const ChapterProgress prog = ReadingProgress::instance()->chapterProgress(resolved);
+    int index = 0;
+    if(!prog.chapterPath.isEmpty() && prog.lastReadMs > 0)
+    {
+        index = pageManager->pageIndexOfFile(std::max(0, prog.lastPage));
+    }
     else
-        index=0;
+    {
+        QFileInfo file(resolved);
+        if(file.isFile())
+        {
+            int fileIndex = fileManager.indexOf(file.fileName());
+            if(fileIndex != -1)
+                index = pageManager->pageIndexOfFile(fileIndex);
+        }
+    }
+
     scrollItem->setTotalItemCount(size);
     scrollItem->scrollToCell(index,0,0,0);
     scrollItem->updateView();
@@ -171,6 +239,11 @@ int QGraphicsManagaView::load(QString fileorpath)
     showSplitMsg();
     toggleHelpMessage(true);
     updateProgressBar();
+    m_hasLoadedChapter = true;
+
+    writeLastRead(fileManager.currentFolder(),
+                  pageManager->fileIndexOfPage(scrollItem->progressRow()));
+    updateReadingProgress(false);
     return 0;
 }
 
@@ -267,6 +340,12 @@ void QGraphicsManagaView::adjustPages()
 
 QGraphicsManagaView::~QGraphicsManagaView()
 {
+    if(libraryWindow)
+    {
+        libraryWindow->close();
+        delete libraryWindow;
+        libraryWindow = 0;
+    }
     delete ui;
 }
 
@@ -625,6 +704,7 @@ void QGraphicsManagaView::nextChapter()
         showMsg("No chapter loaded");
         return;
     }
+    updateReadingProgress(true);
     const QString path=fileManager.nextChapterPath();
     if(path.isEmpty())
     {
@@ -635,13 +715,7 @@ void QGraphicsManagaView::nextChapter()
         return;
     init(0);
     showMsg(QFileInfo(path).fileName());
-    const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
-    QSettings s(iniPath, QSettings::IniFormat);
-    s.beginGroup("lastread");
-    s.setValue("lastfolder",fileManager.currentFolder());
-    s.setValue("lastfile",0);
-    s.endGroup();
-    s.sync();
+    writeLastRead(fileManager.currentFolder(), 0);
 }
 
 void QGraphicsManagaView::previousChapter()
@@ -651,6 +725,7 @@ void QGraphicsManagaView::previousChapter()
         showMsg("No chapter loaded");
         return;
     }
+    updateReadingProgress(true);
     const QString path=fileManager.previousChapterPath();
     if(path.isEmpty())
     {
@@ -661,13 +736,7 @@ void QGraphicsManagaView::previousChapter()
         return;
     init(0);
     showMsg(QFileInfo(path).fileName());
-    const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
-    QSettings s(iniPath, QSettings::IniFormat);
-    s.beginGroup("lastread");
-    s.setValue("lastfolder",fileManager.currentFolder());
-    s.setValue("lastfile",0);
-    s.endGroup();
-    s.sync();
+    writeLastRead(fileManager.currentFolder(), 0);
 }
 
 void QGraphicsManagaView::updateProgressBar()
@@ -677,6 +746,8 @@ void QGraphicsManagaView::updateProgressBar()
 
     ui->progressBar->setValue(pageManager->fileIndexOfPage(scrollItem->progressRow())+1);
     ui->progressBar->setFormat("%v/%m  "+fileManager.currentFolder());
+    if(m_hasLoadedChapter)
+        scheduleProgressSave();
 }
 
 QKeySequence QGraphicsManagaView::getKeySequence(QKeyEvent *event)
@@ -765,6 +836,11 @@ void QGraphicsManagaView::keyPressEvent(QKeyEvent *event)
         openSettings();
         return;
     }
+    if(event->modifiers().testFlag(Qt::ControlModifier) && event->key() == Qt::Key_L)
+    {
+        toggleLibrary();
+        return;
+    }
 
     if(event->key()==Qt::Key_AltGr||event->key()==Qt::Key_Alt)
         altKey=true;
@@ -805,7 +881,10 @@ void QGraphicsManagaView::applyDisplaySettings()
 
     // showFullScreen() before the first show() can lose to main()'s w.show(),
     // and raw xvfb has no WM to honor fullscreen hints — set geometry too.
+    // Do not force-show the reader when the library is the startup surface.
     auto applyFullscreen = [this]() {
+        if(!m_hasLoadedChapter && !isVisible())
+            return;
         if(settingsDialog->startFullscreen())
         {
             const QRect screenRect = QApplication::desktop()->screenGeometry(this);
@@ -819,7 +898,7 @@ void QGraphicsManagaView::applyDisplaySettings()
     };
     if(isVisible())
         applyFullscreen();
-    else
+    else if(m_hasLoadedChapter)
         QTimer::singleShot(0, this, applyFullscreen);
 
     scrollItem->setFitWidth(settingsDialog->fitWidth());
@@ -831,9 +910,121 @@ void QGraphicsManagaView::applyDisplaySettings()
         scrollItem->updateView();
 }
 
+void QGraphicsManagaView::writeLastRead(const QString &chapterPath, int fileIndex)
+{
+    const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
+    QSettings s(iniPath, QSettings::IniFormat);
+    s.beginGroup("lastread");
+    s.setValue("lastfolder", chapterPath);
+    s.setValue("lastfile", fileIndex);
+    s.endGroup();
+    s.sync();
+}
+
+void QGraphicsManagaView::scheduleProgressSave()
+{
+    if(progressSaveTimer)
+        progressSaveTimer->start();
+}
+
+void QGraphicsManagaView::onProgressSaveTimeout()
+{
+    updateReadingProgress(false);
+}
+
+void QGraphicsManagaView::updateReadingProgress(bool forceSync)
+{
+    const QString chapter = fileManager.currentFolder();
+    if(chapter.isEmpty() || pageManager->size() <= 0)
+        return;
+
+    const int pageCount = fileManager.size();
+    const int lastPage = pageManager->fileIndexOfPage(scrollItem->progressRow());
+    const bool onLastFile = pageCount > 0 && lastPage >= pageCount - 1;
+    const bool completed = onLastFile;
+
+    ReadingProgress::instance()->setChapterProgress(chapter, lastPage, pageCount, completed);
+
+    QString root = fileManager.seriesRoot();
+    if(root.isEmpty())
+        root = SeriesResolver::seriesRootForChapter(chapter);
+    if(!root.isEmpty())
+        ReadingProgress::instance()->setLastChapterForSeries(root, chapter);
+
+    if(forceSync)
+        ReadingProgress::instance()->sync();
+
+    writeLastRead(chapter, lastPage);
+}
+
+bool QGraphicsManagaView::hasLoadedChapter() const
+{
+    return m_hasLoadedChapter && pageManager && pageManager->size() > 0;
+}
+
+void QGraphicsManagaView::openLibrary()
+{
+    if(!libraryWindow)
+        return;
+    libraryWindow->setRoots(settingsDialog->mangaFolders());
+    libraryWindow->refresh();
+    libraryWindow->show();
+    libraryWindow->raise();
+    libraryWindow->activateWindow();
+}
+
+void QGraphicsManagaView::toggleLibrary()
+{
+    if(!libraryWindow)
+        return;
+    if(libraryWindow->isVisible())
+    {
+        libraryWindow->hide();
+        if(!hasLoadedChapter())
+            qApp->quit();
+    }
+    else
+    {
+        openLibrary();
+    }
+}
+
+int QGraphicsManagaView::openChapter(const QString &chapterPath, int page)
+{
+    const int rtn = load(chapterPath);
+    if(rtn == -1)
+        return -1;
+    init(pageManager->pageIndexOfFile(std::max(0, page)));
+    if(libraryWindow && libraryWindow->isVisible())
+        libraryWindow->hide();
+    show();
+    raise();
+    activateWindow();
+    return 0;
+}
+
+void QGraphicsManagaView::onChapterActivated(const QString &chapterPath, int page)
+{
+    openChapter(chapterPath, page);
+}
+
+void QGraphicsManagaView::onLibraryClosed()
+{
+    if(!hasLoadedChapter())
+        qApp->quit();
+}
+
+void QGraphicsManagaView::onLibraryRootsChanged(const QStringList &roots)
+{
+    Q_UNUSED(roots);
+    settingsDialog->loadSettings();
+}
+
 void QGraphicsManagaView::closeEvent(QCloseEvent *event)
 {
     Q_UNUSED(event);
+    updateReadingProgress(true);
+    ReadingProgress::instance()->sync();
     // Do not sync() the long-lived startup QSettings cache — it can drop
     // [Display]/[MangaFolders] written by the settings dialog.
     const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
@@ -849,7 +1040,9 @@ void QGraphicsManagaView::closeEvent(QCloseEvent *event)
         s.endGroup();
         s.beginGroup("lastread");
         s.setValue("lastfolder",fileManager.currentFolder());
-        s.setValue("lastfile",scrollItem->currentRow());
+        s.setValue("lastfile", pageManager->size() > 0
+                   ? pageManager->fileIndexOfPage(scrollItem->progressRow())
+                   : 0);
         s.setValue("width",savedSize.width());
         s.setValue("height",savedSize.height());
         s.endGroup();
