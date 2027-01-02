@@ -45,6 +45,7 @@ void ShortcutManager::installDefaultShortcuts()
         {"ToggleProgressBar", "P"},
         {"ToggleSplitPage", "Tab"},
         {"FitImage", "F"},
+        {"ToggleLibrary", "Ctrl+L"},
     };
     for (const DefaultBinding &binding : defaults) {
         mShortcuts[QString::fromLatin1(binding.key).toUpper()] =

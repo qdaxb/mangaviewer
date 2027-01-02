@@ -67,10 +67,12 @@ void ViewerOpenFileCommand::execute(QGraphicsManagaView *viewer)
     }
     QFileDialog dialog(0,("Open File"),
                        path,
-                       QObject::tr("Supported types (*.png *.jpg *.jpeg *.bmp *.zip *.cbz *.rar *.cbr *.7z *.cb7)"));
+                       QObject::tr("Supported types (*.png *.jpg *.jpeg *.bmp *.webp *.zip *.cbz *.rar *.cbr *.7z *.cb7)"));
     dialog.setOption(QFileDialog::DontUseNativeDialog);
     dialog.setViewMode(QFileDialog::Detail);
-    dialog.setFileMode(QFileDialog::ExistingFile);
+    // Allow selecting a folder (series / chapter) as well as archive/image files.
+    dialog.setFileMode(QFileDialog::Directory);
+    dialog.setOption(QFileDialog::ShowDirsOnly, false);
     dialog.selectFile(file);
 
     dialog.setSidebarUrls(urls);
@@ -83,6 +85,11 @@ void ViewerOpenFileCommand::execute(QGraphicsManagaView *viewer)
         viewer->activateWindow();
     }
 
+}
+REGISTER_COMMAND(ViewerToggleLibraryCommand)
+void ViewerToggleLibraryCommand::execute(QGraphicsManagaView *viewer)
+{
+    viewer->toggleLibrary();
 }
 REGISTER_COMMAND(ViewerToggleHideCommand)
 void ViewerToggleHideCommand::execute(QGraphicsManagaView *viewer)

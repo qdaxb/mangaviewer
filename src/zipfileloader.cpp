@@ -8,6 +8,7 @@ ZipFileLoader::ZipFileLoader(QString zipFileName)
     this->zipFileName=zipFileName;
     currentIndex=0;
     isOpend=false;
+    fex=NULL;
 }
 ZipFileLoader::~ZipFileLoader()
 {
@@ -66,7 +67,9 @@ int ZipFileLoader::open(QString path)
 }
 int ZipFileLoader::close()
 {
-    fex_close(fex);
+    if(isOpend && fex!=NULL)
+        fex_close(fex);
+    fex=NULL;
     isOpend=false;
     return 0;
 }

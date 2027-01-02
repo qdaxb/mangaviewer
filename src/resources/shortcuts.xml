@@ -78,4 +78,7 @@
 	<shortcut command="FullImage">
 		<key>Shift+F</key>
 	</shortcut>
+	<shortcut command="ToggleLibrary">
+		<key>Ctrl+L</key>
+	</shortcut>
 </shortcuts>

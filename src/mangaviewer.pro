@@ -6,6 +6,7 @@
 
 QT       += core gui xml
 QT += widgets
+QT += concurrent
 
 CONFIG += c++11
 
@@ -77,7 +78,13 @@ SOURCES += filemanager.cpp \
     settingsdialog.cpp \
     shortcutmanager.cpp \
     gotodialog.cpp \
-    common.cpp 
+    common.cpp \
+    seriesresolver.cpp \
+    readingprogress.cpp \
+    libraryscanner.cpp \
+    thumbnailcache.cpp \
+    librarycarddelegate.cpp \
+    librarywindow.cpp
 
 
 HEADERS  +=    filemanager.h \
@@ -146,7 +153,15 @@ HEADERS  +=    filemanager.h \
     qgraphicssimplebackgroundtextitem.h \
     settingsdialog.h \
     shortcutmanager.h \
-    gotodialog.h 
+    gotodialog.h \
+    librarytypes.h \
+    seriesresolver.h \
+    readingprogress.h \
+    libraryscanner.h \
+    thumbnailcache.h \
+    librarytheme.h \
+    librarycarddelegate.h \
+    librarywindow.h
 
 FORMS    +=  qgraphicsmanagaview.ui \
     gotodialog.ui \
