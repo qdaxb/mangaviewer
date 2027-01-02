@@ -7,6 +7,8 @@
 QT       += core gui xml
 QT += widgets
 
+CONFIG += c++11
+
 TARGET =mangaviewer 
 TEMPLATE = app
 
@@ -147,7 +149,7 @@ HEADERS  +=    filemanager.h \
     gotodialog.h 
 
 FORMS    +=  qgraphicsmanagaview.ui \
-    gotodialog.ui
+    gotodialog.ui \
     settingsdialog.ui
 
 
@@ -161,5 +163,14 @@ RESOURCES += \
 APP_QML_FILES.files = resources/readme.html resources/settings.ini resources/shortcuts.xml
 APP_QML_FILES.path = Contents/MacOS
 QMAKE_BUNDLE_DATA += APP_QML_FILES
+
+# Copy runtime data beside the binary on Linux/unix when missing.
+# Never overwrite an existing destination (especially user settings.ini).
+unix:!macx {
+    QMAKE_POST_LINK += \
+        $$quote(test -f $$OUT_PWD/settings.ini || cp $$PWD/resources/settings.ini $$OUT_PWD/settings.ini;) \
+        $$quote(test -f $$OUT_PWD/shortcuts.xml || cp $$PWD/resources/shortcuts.xml $$OUT_PWD/shortcuts.xml;) \
+        $$quote(test -f $$OUT_PWD/readme.html || cp $$PWD/resources/readme.html $$OUT_PWD/readme.html;)
+}
 
 ICON = images/icon.icns

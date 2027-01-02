@@ -21,6 +21,8 @@ public:
     void loadSettings();
     /// Save settings to ini file
     void saveSettings();
+    void applyToUi();
+    void applyFromUi();
 
     // Display settings
     bool fitWidth() const { return m_fitWidth; }
@@ -33,11 +35,18 @@ public:
     // Manga folders
     QStringList mangaFolders() const { return m_mangaFolders; }
 
+signals:
+    void settingsApplied();
+
+public slots:
+    void accept() override;
+
 private slots:
     void onButtonClicked(QAbstractButton *button);
     void onAddFolder();
     void onRemoveFolder();
     void onMoveUp();
+    void onMoveDown();
     void onFitWidthChanged(bool checked);
     void onSmoothScrollingChanged(bool checked);
     void onStartFullscreenChanged(bool checked);
@@ -58,8 +67,9 @@ private:
     int m_vPageSpacing;
     QStringList m_mangaFolders;
 
-    void applyToUi();
-    void applyFromUi();
+    void setupReadableStyle();
+    void populateShortcutsTab();
+    QString shortcutsHtmlFallback() const;
 };
 
 #endif // SETTINGSDIALOG_H

@@ -1,8 +1,65 @@
 #include "settingsdialog.h"
 #include "ui_settingsdialog.h"
+#include <QApplication>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QDebug>
+#include <QFile>
+#include <QDir>
+#include <QDomDocument>
+#include <QMap>
+#include <QVector>
+#include <algorithm>
+
+namespace {
+
+QString friendlyCommandName(const QString &command)
+{
+    static const QMap<QString, QString> names = {
+        {QStringLiteral("OpenFile"), QStringLiteral("Open file or folder")},
+        {QStringLiteral("NextPage"), QStringLiteral("Next page")},
+        {QStringLiteral("PreviousPage"), QStringLiteral("Previous page")},
+        {QStringLiteral("Go"), QStringLiteral("Scroll down")},
+        {QStringLiteral("Back"), QStringLiteral("Scroll up")},
+        {QStringLiteral("Close"), QStringLiteral("Quit")},
+        {QStringLiteral("ToggleProgressBar"), QStringLiteral("Toggle progress bar")},
+        {QStringLiteral("ToggleHelpMessage"), QStringLiteral("Show help")},
+        {QStringLiteral("ToggleSplitPage"), QStringLiteral("Toggle split page")},
+        {QStringLiteral("GotoPage"), QStringLiteral("Go to page")},
+        {QStringLiteral("FitImage"), QStringLiteral("Fit image to window")},
+        {QStringLiteral("FullImage"), QStringLiteral("Fullscreen")},
+        {QStringLiteral("TransformationMode"), QStringLiteral("Toggle transformation mode")},
+        {QStringLiteral("ToggleHide"), QStringLiteral("Toggle hide")},
+        {QStringLiteral("HeightScaleUp"), QStringLiteral("Height scale up")},
+        {QStringLiteral("HeightScaleDown"), QStringLiteral("Height scale down")},
+        {QStringLiteral("WidthScaleUp"), QStringLiteral("Width scale up")},
+        {QStringLiteral("WidthScaleDown"), QStringLiteral("Width scale down")},
+    };
+    return names.value(command, command);
+}
+
+QString formatKeyLabel(QString key)
+{
+    if (key.compare(QStringLiteral("esc"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Esc");
+    if (key.compare(QStringLiteral("enter"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Enter");
+    if (key.compare(QStringLiteral("space"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Space");
+    if (key.compare(QStringLiteral("tab"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Tab");
+    if (key.compare(QStringLiteral("backspace"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Backspace");
+    if (key.compare(QStringLiteral("up"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Up");
+    if (key.compare(QStringLiteral("down"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Down");
+    if (key.size() == 1)
+        return key.toUpper();
+    return key;
+}
+
+} // namespace
 
 SettingsDialog::SettingsDialog(QWidget *parent) :
     QDialog(parent),
@@ -16,6 +73,7 @@ SettingsDialog::SettingsDialog(QWidget *parent) :
     m_vPageSpacing(50)
 {
     ui->setupUi(this);
+    setupReadableStyle();
 
     // Connect signals
     connect(ui->checkFitWidth, &QCheckBox::toggled, this, &SettingsDialog::onFitWidthChanged);
@@ -27,9 +85,11 @@ SettingsDialog::SettingsDialog(QWidget *parent) :
     connect(ui->btnAddFolder, &QPushButton::clicked, this, &SettingsDialog::onAddFolder);
     connect(ui->btnRemoveFolder, &QPushButton::clicked, this, &SettingsDialog::onRemoveFolder);
     connect(ui->btnMoveUp, &QPushButton::clicked, this, &SettingsDialog::onMoveUp);
+    connect(ui->btnMoveDown, &QPushButton::clicked, this, &SettingsDialog::onMoveDown);
 
     loadSettings();
     applyToUi();
+    populateShortcutsTab();
 }
 
 SettingsDialog::~SettingsDialog()
@@ -37,8 +97,72 @@ SettingsDialog::~SettingsDialog()
     delete ui;
 }
 
+void SettingsDialog::setupReadableStyle()
+{
+    setAttribute(Qt::WA_TranslucentBackground, false);
+    setAutoFillBackground(true);
+
+    const QString style = QStringLiteral(
+        "SettingsDialog {"
+        "  background-color: #f4f4f1;"
+        "  color: #1a1a1a;"
+        "}"
+        "QTabWidget::pane {"
+        "  border: 1px solid #b0b0b0;"
+        "  background-color: #f4f4f1;"
+        "}"
+        "QTabBar::tab {"
+        "  background-color: #d8d8d4;"
+        "  color: #1a1a1a;"
+        "  padding: 6px 12px;"
+        "  border: 1px solid #b0b0b0;"
+        "  margin-right: 2px;"
+        "}"
+        "QTabBar::tab:selected {"
+        "  background-color: #f4f4f1;"
+        "  font-weight: bold;"
+        "}"
+        "QLabel, QCheckBox {"
+        "  color: #1a1a1a;"
+        "  background-color: transparent;"
+        "}"
+        "QSpinBox {"
+        "  background-color: #ffffff;"
+        "  color: #1a1a1a;"
+        "  border: 1px solid #8a8a8a;"
+        "  padding: 2px;"
+        "}"
+        "QListWidget, QTextEdit {"
+        "  background-color: #ffffff;"
+        "  color: #1a1a1a;"
+        "  border: 1px solid #8a8a8a;"
+        "  selection-background-color: #3a6ea5;"
+        "  selection-color: #ffffff;"
+        "}"
+        "QPushButton {"
+        "  background-color: #e6e6e2;"
+        "  color: #1a1a1a;"
+        "  border: 1px solid #8a8a8a;"
+        "  padding: 4px 10px;"
+        "}"
+        "QPushButton:hover {"
+        "  background-color: #d2d2ce;"
+        "}"
+        "QPushButton:pressed {"
+        "  background-color: #c0c0bc;"
+        "}"
+        "QDialogButtonBox QPushButton {"
+        "  min-width: 72px;"
+        "}"
+    );
+    setStyleSheet(style);
+}
+
 void SettingsDialog::loadSettings()
 {
+    // Re-read from disk so Cancel recovery and restart see fresh values.
+    m_setting.sync();
+
     m_setting.beginGroup("Display");
     m_fitWidth = m_setting.value("fitWidth", false).toBool();
     m_smoothScrolling = m_setting.value("smoothScrolling", true).toBool();
@@ -48,9 +172,38 @@ void SettingsDialog::loadSettings()
     m_vPageSpacing = m_setting.value("vPageSpacing", 50).toInt();
     m_setting.endGroup();
 
-    m_setting.beginGroup("MangaFolders");
-    m_mangaFolders = m_setting.value("folders").toStringList();
-    m_setting.endGroup();
+    m_mangaFolders.clear();
+    const int arraySize = m_setting.beginReadArray("MangaFolders");
+    if (arraySize > 0) {
+        for (int i = 0; i < arraySize; ++i) {
+            m_setting.setArrayIndex(i);
+            const QString path = m_setting.value("path").toString();
+            if (!path.isEmpty())
+                m_mangaFolders << path;
+        }
+        m_setting.endArray();
+    } else {
+        m_setting.endArray();
+        // Legacy QStringList form under MangaFolders/folders
+        m_setting.beginGroup("MangaFolders");
+        const QVariant folders = m_setting.value("folders");
+        m_setting.endGroup();
+        if (folders.isValid()) {
+            const QString asString = folders.toString();
+            if (!asString.isEmpty()
+                && asString != QLatin1String("@Invalid()")
+                && !asString.startsWith(QLatin1String("@"))) {
+                m_mangaFolders = folders.toStringList();
+            } else if (folders.canConvert<QStringList>()
+                       && asString != QLatin1String("@Invalid()")) {
+                const QStringList list = folders.toStringList();
+                for (const QString &path : list) {
+                    if (!path.isEmpty() && path != QLatin1String("@Invalid()"))
+                        m_mangaFolders << path;
+                }
+            }
+        }
+    }
 
     qDebug() << "Settings loaded:" << m_fitWidth << m_smoothScrolling << m_maxWidth << m_hPageSpacing << m_vPageSpacing;
 }
@@ -66,9 +219,16 @@ void SettingsDialog::saveSettings()
     m_setting.setValue("vPageSpacing", m_vPageSpacing);
     m_setting.endGroup();
 
-    m_setting.beginGroup("MangaFolders");
-    m_setting.setValue("folders", m_mangaFolders);
-    m_setting.endGroup();
+    // Stable numbered form; empty list must not become folders=@Invalid()
+    m_setting.remove("MangaFolders");
+    m_setting.beginWriteArray("MangaFolders", m_mangaFolders.size());
+    for (int i = 0; i < m_mangaFolders.size(); ++i) {
+        m_setting.setArrayIndex(i);
+        m_setting.setValue("path", m_mangaFolders.at(i));
+    }
+    m_setting.endArray();
+
+    m_setting.sync();
 
     qDebug() << "Settings saved:" << m_fitWidth << m_smoothScrolling << m_maxWidth << m_hPageSpacing << m_vPageSpacing;
 }
@@ -100,19 +260,43 @@ void SettingsDialog::applyFromUi()
         m_mangaFolders << ui->listMangaFolders->item(i)->text();
 }
 
+void SettingsDialog::accept()
+{
+    applyFromUi();
+    saveSettings();
+    emit settingsApplied();
+    QDialog::accept();
+}
+
 void SettingsDialog::onButtonClicked(QAbstractButton *button)
 {
     if (ui->buttonBox->button(QDialogButtonBox::Apply) == button)
     {
         applyFromUi();
         saveSettings();
-        QMessageBox::information(this, "Settings", "Settings applied successfully.");
+        emit settingsApplied();
+        QMessageBox msg(QMessageBox::Information, QStringLiteral("Settings"),
+                        QStringLiteral("Settings applied successfully."),
+                        QMessageBox::Ok, this);
+        msg.setStyleSheet(styleSheet());
+        msg.setAttribute(Qt::WA_TranslucentBackground, false);
+        msg.exec();
     }
 }
 
 void SettingsDialog::onAddFolder()
 {
-    QString folder = QFileDialog::getExistingDirectory(this, "Select Manga Folder");
+    QFileDialog dialog(this, QStringLiteral("Select Manga Folder"));
+    dialog.setFileMode(QFileDialog::Directory);
+    dialog.setOption(QFileDialog::ShowDirsOnly, true);
+    dialog.setStyleSheet(styleSheet());
+    dialog.setAttribute(Qt::WA_TranslucentBackground, false);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QStringList selected = dialog.selectedFiles();
+    if (selected.isEmpty())
+        return;
+    const QString folder = selected.first();
     if (!folder.isEmpty())
     {
         m_mangaFolders << folder;
@@ -123,18 +307,30 @@ void SettingsDialog::onAddFolder()
 void SettingsDialog::onRemoveFolder()
 {
     QList<QListWidgetItem*> items = ui->listMangaFolders->selectedItems();
+    QVector<int> rows;
+    rows.reserve(items.size());
     for (QListWidgetItem *item : items)
+        rows.append(ui->listMangaFolders->row(item));
+    std::sort(rows.begin(), rows.end(), std::greater<int>());
+
+    for (int row : rows)
     {
-        int row = ui->listMangaFolders->row(item);
-        m_mangaFolders.removeAt(row);
-        delete ui->listMangaFolders->takeItem(row);
+        if (row >= 0
+            && row < m_mangaFolders.size()
+            && row < ui->listMangaFolders->count())
+        {
+            m_mangaFolders.removeAt(row);
+            delete ui->listMangaFolders->takeItem(row);
+        }
     }
 }
 
 void SettingsDialog::onMoveUp()
 {
     int row = ui->listMangaFolders->currentRow();
-    if (row > 0)
+    if (row > 0
+        && row < m_mangaFolders.size()
+        && row < ui->listMangaFolders->count())
     {
         QListWidgetItem *item = ui->listMangaFolders->takeItem(row);
         ui->listMangaFolders->insertItem(row - 1, item);
@@ -142,6 +338,22 @@ void SettingsDialog::onMoveUp()
 
         QString folder = m_mangaFolders.takeAt(row);
         m_mangaFolders.insert(row - 1, folder);
+    }
+}
+
+void SettingsDialog::onMoveDown()
+{
+    int row = ui->listMangaFolders->currentRow();
+    if (row >= 0
+        && row + 1 < m_mangaFolders.size()
+        && row + 1 < ui->listMangaFolders->count())
+    {
+        QListWidgetItem *item = ui->listMangaFolders->takeItem(row);
+        ui->listMangaFolders->insertItem(row + 1, item);
+        ui->listMangaFolders->setCurrentItem(item);
+
+        QString folder = m_mangaFolders.takeAt(row);
+        m_mangaFolders.insert(row + 1, folder);
     }
 }
 
@@ -173,4 +385,110 @@ void SettingsDialog::onHPageSpacingChanged(int value)
 void SettingsDialog::onVPageSpacingChanged(int value)
 {
     m_vPageSpacing = value;
+}
+
+QString SettingsDialog::shortcutsHtmlFallback() const
+{
+    return QStringLiteral(
+        "<p>Ctrl+Comma: Settings</p>"
+        "<p>Space / Down: Scroll down</p>"
+        "<p>Backspace / Up: Scroll up</p>"
+        "<p>N / Enter: Next page</p>"
+        "<p>M: Previous page</p>"
+        "<p>G: Go to page</p>"
+        "<p>P: Toggle progress bar</p>"
+        "<p>Right-click + Left-click: Drag/scroll mode</p>"
+        "<p>Tab: Toggle split page</p>"
+        "<p>F: Fit image to window</p>"
+        "<p>Shift+F: Fullscreen</p>"
+        "<p>O / Double-click: Open file or folder</p>"
+        "<p>Q / Esc: Quit</p>"
+        "<p>H: Show help</p>");
+}
+
+void SettingsDialog::populateShortcutsTab()
+{
+    const QString appDir = QApplication::applicationDirPath();
+    QStringList candidates;
+    candidates << (appDir + QStringLiteral("/shortcuts.xml"))
+               << (appDir + QStringLiteral("/resources/shortcuts.xml"));
+
+    QString xmlPath;
+    for (const QString &path : candidates) {
+        if (QFile::exists(path)) {
+            xmlPath = path;
+            break;
+        }
+    }
+
+    if (xmlPath.isEmpty()) {
+        ui->textShortcuts->setHtml(shortcutsHtmlFallback());
+        return;
+    }
+
+    QFile file(xmlPath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        ui->textShortcuts->setHtml(shortcutsHtmlFallback());
+        return;
+    }
+
+    QDomDocument doc;
+    QString errorMsg;
+    int errorLine = 0;
+    int errorColumn = 0;
+    if (!doc.setContent(&file, &errorMsg, &errorLine, &errorColumn)) {
+        qDebug() << "Failed to parse shortcuts.xml:" << errorMsg << errorLine << errorColumn;
+        ui->textShortcuts->setHtml(shortcutsHtmlFallback());
+        return;
+    }
+    file.close();
+
+    QStringList lines;
+    lines << QStringLiteral("<p><b>Ctrl+Comma:</b> Settings</p>");
+
+    const QDomNodeList shortcuts = doc.elementsByTagName(QStringLiteral("shortcut"));
+    for (int i = 0; i < shortcuts.size(); ++i) {
+        const QDomElement shortcut = shortcuts.at(i).toElement();
+        const QString command = shortcut.attribute(QStringLiteral("command"));
+        if (command.isEmpty())
+            continue;
+
+        QStringList keys;
+        const QDomNodeList keyNodes = shortcut.elementsByTagName(QStringLiteral("key"));
+        for (int k = 0; k < keyNodes.size(); ++k) {
+            const QDomElement keyElem = keyNodes.at(k).toElement();
+            const QString text = keyElem.text().trimmed();
+            if (text.isEmpty())
+                continue;
+            // Skip mouse / wheel pseudo-keys in the human-readable list
+            if (text.startsWith(QStringLiteral("MD"))
+                || text.contains(QStringLiteral("Wdown"), Qt::CaseInsensitive)
+                || text.contains(QStringLiteral("Wup"), Qt::CaseInsensitive))
+                continue;
+            keys << formatKeyLabel(text);
+        }
+        if (keys.isEmpty())
+            continue;
+
+        lines << QStringLiteral("<p><b>%1:</b> %2</p>")
+                     .arg(keys.join(QStringLiteral(" / ")),
+                          friendlyCommandName(command));
+    }
+
+    // Ensure bindings omitted from older hardcoded HTML are always present
+    // even if the XML parser somehow skipped them.
+    const QString joined = lines.join(QString());
+    auto ensureLine = [&](const QString &needle, const QString &line) {
+        if (!joined.contains(needle, Qt::CaseInsensitive))
+            lines << line;
+    };
+    ensureLine(QStringLiteral(">N /"), QStringLiteral("<p><b>N / Enter:</b> Next page</p>"));
+    ensureLine(QStringLiteral(">G:"), QStringLiteral("<p><b>G:</b> Go to page</p>"));
+    ensureLine(QStringLiteral(">P:"), QStringLiteral("<p><b>P:</b> Toggle progress bar</p>"));
+    ensureLine(QStringLiteral(">M:"), QStringLiteral("<p><b>M:</b> Previous page</p>"));
+    ensureLine(QStringLiteral(">Tab:"), QStringLiteral("<p><b>Tab:</b> Toggle split page</p>"));
+    ensureLine(QStringLiteral(">F:"), QStringLiteral("<p><b>F:</b> Fit image to window</p>"));
+    ensureLine(QStringLiteral("Shift+F"), QStringLiteral("<p><b>Shift+F:</b> Fullscreen</p>"));
+
+    ui->textShortcuts->setHtml(lines.join(QString()));
 }
