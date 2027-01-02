@@ -34,6 +34,14 @@ public:
     void smoothScrollBy(int offsety, int durationMs = 250);
     void setSmoothScrollEnabled(bool enabled){m_smoothScrollEnabled=enabled;}
     bool isSmoothScrollEnabled() const {return m_smoothScrollEnabled;}
+    void setFitWidth(bool enabled);
+    bool isFitWidth() const {return m_fitWidth;}
+    void setMaxWidth(int maxWidth);
+    int maxWidth() const {return m_maxWidth;}
+    void setHorizontalPageSpacing(int pixels);
+    int horizontalPageSpacing() const {return m_hPageSpacing;}
+    void setVerticalPageSpacing(int pixels);
+    int verticalPageSpacing() const {return m_vPageSpacing;}
     QGraphicsPixmapItem *itemAt(int row,int column);
     void setTotalItemCount(int count){mTotalItemCount=count;}
     void setSize(int width,int height){mSize.setWidth(width);mSize.setHeight(height);}
@@ -76,6 +84,9 @@ private:
     bool needLoding();
     void recoveryItems();
     QPoint pointOf(int index);
+    int pageDisplayWidth(int imageWidth) const;
+    int contentHeight() const;
+    void invalidateLayoutCache();
 private slots:
     /// Timer tick: advance the smooth scroll animation
     void smoothScrollTick();
@@ -107,6 +118,10 @@ private:
     int m_smoothScrollDuration;
     bool m_smoothScrollEnabled;
     qreal m_currentScrollTop;
+    bool m_fitWidth;
+    int m_maxWidth;
+    int m_hPageSpacing;
+    int m_vPageSpacing;
 
 signals:
     void onLoadImage(int imdex);
