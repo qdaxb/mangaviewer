@@ -15,6 +15,9 @@ public:
     virtual QString currentFolder();
     virtual QString nextFolder();
     virtual QString previousFolder();
+    QStringList chapterPaths() const;
+    QString nextChapterPath() const;
+    QString previousChapterPath() const;
     virtual int load(QString fileorpath);
     virtual QList<QString> &list();
     virtual int size();
