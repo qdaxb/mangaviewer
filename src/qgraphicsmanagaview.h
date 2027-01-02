@@ -101,6 +101,7 @@ private slots:
     void onUnloadImage(int index);
     void registerGlobalShortcutFailed(QKeySequence& seq);
     void openSettings();
+    void applyDisplaySettings();
 };
 
 #endif // QGRAPHICSMANAGAVIEW_H
