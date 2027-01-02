@@ -56,6 +56,7 @@ public:
     void setImage(int index, QImage *image);
     void updateView();
     int currentRow(){return mShowingCells.top();}
+    int progressRow();
     bool emptyRow(int row){return rowHeight(row)<=0;}
     virtual void clear();
     void clearImage();
