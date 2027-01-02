@@ -53,6 +53,7 @@ bool MsgPainter::isShowMessage(MsgPainter::PositionFlag position)
     {
         return bottomMessage.isShow;
     }
+    return false;
 }
 
 int MsgPainter::showMessage(QString message, MsgPainter::PositionFlag position)
@@ -231,7 +232,11 @@ QRect MsgPainter::calculateTextPixelSize(const MsgEntry &entry)
     int height=(fm.lineSpacing())*entry.message.size();
     for(int i=0;i<entry.message.size();i++)
     {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 11, 0)
+        int width=fm.horizontalAdvance(entry.message.at(i));
+#else
         int width=fm.width(entry.message.at(i));
+#endif
         if(width>maxWidth)
             maxWidth=width;
     }
