@@ -23,6 +23,8 @@ QString friendlyCommandName(const QString &command)
         {QStringLiteral("PreviousPage"), QStringLiteral("Previous page")},
         {QStringLiteral("Go"), QStringLiteral("Scroll down")},
         {QStringLiteral("Back"), QStringLiteral("Scroll up")},
+        {QStringLiteral("NextChapter"), QStringLiteral("Next chapter")},
+        {QStringLiteral("PreviousChapter"), QStringLiteral("Previous chapter")},
         {QStringLiteral("Close"), QStringLiteral("Quit")},
         {QStringLiteral("ToggleProgressBar"), QStringLiteral("Toggle progress bar")},
         {QStringLiteral("ToggleHelpMessage"), QStringLiteral("Show help")},
@@ -56,6 +58,10 @@ QString formatKeyLabel(QString key)
         return QStringLiteral("Up");
     if (key.compare(QStringLiteral("down"), Qt::CaseInsensitive) == 0)
         return QStringLiteral("Down");
+    if (key.compare(QStringLiteral("left"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Left");
+    if (key.compare(QStringLiteral("right"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Right");
     if (key.size() == 1)
         return key.toUpper();
     return key;
@@ -434,6 +440,8 @@ QString SettingsDialog::shortcutsHtmlFallback() const
         "<p>Ctrl+Comma: Settings</p>"
         "<p>Space / Down: Scroll down</p>"
         "<p>Backspace / Up: Scroll up</p>"
+        "<p>Right: Next chapter</p>"
+        "<p>Left: Previous chapter</p>"
         "<p>N / Enter: Next page</p>"
         "<p>M: Previous page</p>"
         "<p>G: Go to page</p>"
@@ -530,6 +538,8 @@ void SettingsDialog::populateShortcutsTab()
     ensureLine(QStringLiteral(">Tab:"), QStringLiteral("<p><b>Tab:</b> Toggle split page</p>"));
     ensureLine(QStringLiteral(">F:"), QStringLiteral("<p><b>F:</b> Fit image to window</p>"));
     ensureLine(QStringLiteral("Shift+F"), QStringLiteral("<p><b>Shift+F:</b> Fullscreen</p>"));
+    ensureLine(QStringLiteral(">Right:"), QStringLiteral("<p><b>Right:</b> Next chapter</p>"));
+    ensureLine(QStringLiteral(">Left:"), QStringLiteral("<p><b>Left:</b> Previous chapter</p>"));
 
     ui->textShortcuts->setHtml(lines.join(QString()));
 }

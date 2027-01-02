@@ -115,6 +115,18 @@ void ViewerBackCommand::execute(QGraphicsManagaView *viewer)
     viewer->back();
 }
 
+REGISTER_COMMAND(ViewerNextChapterCommand)
+void ViewerNextChapterCommand::execute(QGraphicsManagaView *viewer)
+{
+    viewer->nextChapter();
+}
+
+REGISTER_COMMAND(ViewerPreviousChapterCommand)
+void ViewerPreviousChapterCommand::execute(QGraphicsManagaView *viewer)
+{
+    viewer->previousChapter();
+}
+
 REGISTER_COMMAND(ViewerNextPageCommand)
 void ViewerNextPageCommand::execute(QGraphicsManagaView *viewer)
 {

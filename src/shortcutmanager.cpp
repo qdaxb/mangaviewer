@@ -31,6 +31,8 @@ void ShortcutManager::installDefaultShortcuts()
         {"Go", "Down"},
         {"Back", "Backspace"},
         {"Back", "Up"},
+        {"NextChapter", "Right"},
+        {"PreviousChapter", "Left"},
         {"OpenFile", "O"},
         {"Close", "Q"},
         {"Close", "Esc"},
