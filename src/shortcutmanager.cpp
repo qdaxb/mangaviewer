@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QCoreApplication>
 #include "commandregistry.h"
+#include "common.h"
 #include <QDebug>
 #include "qxtglobalshortcut.h"
 
@@ -115,6 +116,7 @@ void ShortcutManager::loadFromXmlFile(QString fileName)
     QString appDir = QCoreApplication::applicationDirPath();
     QStringList candidates;
     candidates << fileName;
+    candidates << runtimeConfigFile(QStringLiteral("shortcuts.xml"));
     candidates << (appDir + "/resources/shortcuts.xml");
     candidates << QDir(appDir).filePath("resources/shortcuts.xml");
 

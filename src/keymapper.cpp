@@ -2,9 +2,10 @@
 #include <QSettings>
 #include <QDebug>
 #include <QApplication>
+#include "common.h"
 KeyMapper::KeyMapper()
 {
-    QSettings setting(QApplication::applicationDirPath ()+"/settings.ini",QSettings::IniFormat);
+    QSettings setting(runtimeConfigFile(QStringLiteral("settings.ini")),QSettings::IniFormat);
     setting.beginGroup("keys");
     qDebug()<<setting.value("test");
 }

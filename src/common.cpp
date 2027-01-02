@@ -1,6 +1,81 @@
 #include "common.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QTreeView>
+
+namespace {
+
+bool directoryIsWritable(const QString &dir)
+{
+    QFileInfo info(dir);
+    if (!info.isDir())
+        return false;
+    const QString probe = QDir(dir).filePath(QStringLiteral(".mangaviewer-write-test"));
+    QFile f(probe);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    f.close();
+    f.remove();
+    return true;
+}
+
+void copyDefaultIfMissing(const QString &fileName, const QString &destDir)
+{
+    const QString dest = QDir(destDir).filePath(fileName);
+    if (QFile::exists(dest))
+        return;
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QStringList sources = {
+        QDir(appDir).filePath(fileName),
+        QDir(appDir).filePath(QStringLiteral("resources/") + fileName),
+    };
+    for (const QString &src : sources) {
+        if (QFile::exists(src) && src != dest)
+            QFile::copy(src, dest);
+    }
+}
+
+} // namespace
+
+QString runtimeConfigFile(const QString &fileName)
+{
+    static QString cachedDir;
+    if (cachedDir.isEmpty()) {
+        const QString appDir = QCoreApplication::applicationDirPath();
+        if (directoryIsWritable(appDir)) {
+            cachedDir = appDir;
+        } else {
+            if (QCoreApplication::applicationName().isEmpty())
+                QCoreApplication::setApplicationName(QStringLiteral("mangaviewer"));
+            QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+            if (dataDir.isEmpty())
+                dataDir = QDir::home().filePath(QStringLiteral(".local/share/mangaviewer"));
+            QDir().mkpath(dataDir);
+            cachedDir = dataDir;
+        }
+    }
+    copyDefaultIfMissing(fileName, cachedDir);
+    return QDir(cachedDir).filePath(fileName);
+}
+
+QString runtimeDataFile(const QString &fileName)
+{
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QStringList candidates = {
+        QDir(appDir).filePath(fileName),
+        QDir(appDir).filePath(QStringLiteral("resources/") + fileName),
+        runtimeConfigFile(fileName),
+    };
+    for (const QString &candidate : candidates) {
+        if (QFile::exists(candidate))
+            return candidate;
+    }
+    return QDir(appDir).filePath(fileName);
+}
 inline QChar getNextChar(const QString &s, int location)
 {
     return (location < s.length()) ? s.at(location) : QChar();

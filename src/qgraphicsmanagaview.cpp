@@ -29,7 +29,7 @@
 QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     QWidget(parent),
     ui(new Ui::QGraphicsManagaView),scene(),pageViewers(),pageIndexs(),fileManager(),rate(1),
-    setting(QApplication::applicationDirPath ()+"/settings.ini",QSettings::IniFormat)
+    setting(runtimeConfigFile(QStringLiteral("settings.ini")),QSettings::IniFormat)
 {
     ui->setupUi(this);
     ui->graphicsView->setScene(&scene);
@@ -57,7 +57,7 @@ QGraphicsManagaView::QGraphicsManagaView(QWidget *parent) :
     shortcutManager=ShortcutManager::getInstance();
     shortcutManager->setViewer(this);
     connect(shortcutManager,SIGNAL(registerGlobalShortcutFailed(QKeySequence&)),this,SLOT(registerGlobalShortcutFailed(QKeySequence&)));
-    shortcutManager->loadFromXmlFile(QApplication::applicationDirPath ()+"/shortcuts.xml");
+    shortcutManager->loadFromXmlFile(runtimeConfigFile(QStringLiteral("shortcuts.xml")));
 
     settingsDialog = new SettingsDialog(this);
     connect(settingsDialog, SIGNAL(settingsApplied()), this, SLOT(applyDisplaySettings()));
@@ -373,7 +373,7 @@ void QGraphicsManagaView::toggleHelpMessage(bool hide)
     {
         if(hide)
             return;
-        QFile help(QApplication::applicationDirPath()+"/readme.html");
+        QFile help(runtimeDataFile(QStringLiteral("readme.html")));
         if(help.open(QFile::ReadOnly))
         {
             helpMessageItem=new QGraphicsTextItem();
@@ -635,7 +635,7 @@ void QGraphicsManagaView::nextChapter()
         return;
     init(0);
     showMsg(QFileInfo(path).fileName());
-    const QString iniPath=QApplication::applicationDirPath()+"/settings.ini";
+    const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
     QSettings s(iniPath, QSettings::IniFormat);
     s.beginGroup("lastread");
     s.setValue("lastfolder",fileManager.currentFolder());
@@ -661,7 +661,7 @@ void QGraphicsManagaView::previousChapter()
         return;
     init(0);
     showMsg(QFileInfo(path).fileName());
-    const QString iniPath=QApplication::applicationDirPath()+"/settings.ini";
+    const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
     QSettings s(iniPath, QSettings::IniFormat);
     s.beginGroup("lastread");
     s.setValue("lastfolder",fileManager.currentFolder());
@@ -836,7 +836,7 @@ void QGraphicsManagaView::closeEvent(QCloseEvent *event)
     Q_UNUSED(event);
     // Do not sync() the long-lived startup QSettings cache — it can drop
     // [Display]/[MangaFolders] written by the settings dialog.
-    const QString iniPath=QApplication::applicationDirPath()+"/settings.ini";
+    const QString iniPath=runtimeConfigFile(QStringLiteral("settings.ini"));
     {
         QSettings s(iniPath, QSettings::IniFormat);
         s.beginGroup("normal");

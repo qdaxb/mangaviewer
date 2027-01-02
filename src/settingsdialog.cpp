@@ -1,5 +1,6 @@
 #include "settingsdialog.h"
 #include "ui_settingsdialog.h"
+#include "common.h"
 #include <QApplication>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -72,7 +73,7 @@ QString formatKeyLabel(QString key)
 SettingsDialog::SettingsDialog(QWidget *parent) :
     QDialog(parent),
     ui(new Ui::SettingsDialog),
-    m_setting(QApplication::applicationDirPath() + "/settings.ini", QSettings::IniFormat),
+    m_setting(runtimeConfigFile(QStringLiteral("settings.ini")), QSettings::IniFormat),
     m_fitWidth(true),
     m_smoothScrolling(true),
     m_startFullscreen(false),
@@ -459,7 +460,8 @@ void SettingsDialog::populateShortcutsTab()
 {
     const QString appDir = QApplication::applicationDirPath();
     QStringList candidates;
-    candidates << (appDir + QStringLiteral("/shortcuts.xml"))
+    candidates << runtimeConfigFile(QStringLiteral("shortcuts.xml"))
+               << (appDir + QStringLiteral("/shortcuts.xml"))
                << (appDir + QStringLiteral("/resources/shortcuts.xml"));
 
     QString xmlPath;

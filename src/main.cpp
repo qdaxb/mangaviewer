@@ -12,6 +12,8 @@
 int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
+    a.setApplicationName(QStringLiteral("mangaviewer"));
+    a.setApplicationVersion(QStringLiteral("1.0.0"));
     //QTextCodec::setCodecForTr(QTextCodec::codecForName("utf-8"));
     QGraphicsManagaView w;
 

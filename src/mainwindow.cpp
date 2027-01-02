@@ -12,6 +12,7 @@
 #include "viewercommand.h"
 #include "pageviewer.h"
 #include <QSettings>
+#include "common.h"
 #include <QUrl>
 #include <QTimer>
 #include <QWheelEvent>
@@ -23,7 +24,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->setupUi(this);
     commandRegistry=new CommandRegistry();
     this->painter=new QPainter(this);
-    QSettings setting(QApplication::applicationDirPath ()+"/settings.ini",QSettings::IniFormat);
+    QSettings setting(runtimeConfigFile(QStringLiteral("settings.ini")),QSettings::IniFormat);
     setting.beginGroup("keys");
     QStringList list=setting.childKeys();
     for(int i=0;i<list.size();i++)
