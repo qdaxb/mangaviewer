@@ -541,6 +541,35 @@ QRect QGraphicsGridScrollItem::showingItemRect()
     return mScrollArea;
 }
 
+bool QGraphicsGridScrollItem::isReachBottom()
+{
+    // After calucatePosition()/layout, mScrollArea covers the showing rows.
+    // Qt's QRect::bottom() is inclusive (top+height-1). When the last row's
+    // bottom edge is at or above the viewport bottom, we cannot scroll further.
+    return mScrollArea.bottom() <= mVisibleSize.height();
+}
+
+int QGraphicsGridScrollItem::progressRow()
+{
+    if(mTotalItemCount <= 0)
+        return 0;
+
+    // Not at end-of-scroll: keep the existing top-row page-counter behavior.
+    bool lastRowVisible = mShowingCells.bottom() >= mTotalItemCount - 1;
+    if(!lastRowVisible || !isReachBottom())
+        return currentRow();
+
+    // Short last page: earlier rows are pulled into view so the top row is
+    // N-1 while the last page is fully on screen. Report the last non-empty
+    // visible row (skip split-page companion cells with height 0).
+    for(int row = mShowingCells.bottom(); row >= mShowingCells.top(); --row)
+    {
+        if(rowHeight(row) > 0)
+            return row;
+    }
+    return currentRow();
+}
+
 int QGraphicsGridScrollItem::rowHeight(int row)
 {
     {
