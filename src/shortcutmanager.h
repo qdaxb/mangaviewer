@@ -23,10 +23,12 @@ private:
     QMap<QString,ViewerCommand*> mShortcuts;
     QMap<QxtGlobalShortcut*,ViewerCommand*> mGlobalShortcuts;
     QGraphicsManagaView *mViewer;
+    bool loadShortcutsFromFile(const QString &fileName);
+    void installDefaultShortcuts();
 Q_SIGNALS:
     void registerGlobalShortcutFailed(QKeySequence& sequence);
 private slots:
-    void globalShortcutActived(QxtGlobalShortcut* shortcut);
+    void globalShortcutActived();
 };
 
 #endif // SHORTCUTMANAGER_H
