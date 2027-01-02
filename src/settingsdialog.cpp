@@ -39,6 +39,7 @@ QString friendlyCommandName(const QString &command)
         {QStringLiteral("HeightScaleDown"), QStringLiteral("Height scale down")},
         {QStringLiteral("WidthScaleUp"), QStringLiteral("Width scale up")},
         {QStringLiteral("WidthScaleDown"), QStringLiteral("Width scale down")},
+        {QStringLiteral("ToggleLibrary"), QStringLiteral("Toggle library")},
     };
     return names.value(command, command);
 }
@@ -439,6 +440,7 @@ QString SettingsDialog::shortcutsHtmlFallback() const
 {
     return QStringLiteral(
         "<p>Ctrl+Comma: Settings</p>"
+        "<p>Ctrl+L: Toggle library</p>"
         "<p>Space / Down: Scroll down</p>"
         "<p>Backspace / Up: Scroll up</p>"
         "<p>Right: Next chapter</p>"

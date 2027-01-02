@@ -14,6 +14,8 @@
 class QGraphicsPagedPixmapItem;
 class QGraphicsTextItem;
 class ShortcutManager;
+class LibraryWindow;
+class QTimer;
 
 namespace Ui {
 class QGraphicsManagaView;
@@ -60,11 +62,19 @@ public:
     void hideMsg();
     bool eventFilter(QObject *obj, QEvent *event);
     int gotoDialog();
+    void openLibrary();
+    void toggleLibrary();
+    int openChapter(const QString &chapterPath, int page = 0);
+    bool hasLoadedChapter() const;
 private:
     void init(int index=0);
     void updateLayout();
     void adjustPages();
     QString modCMD(QInputEvent *event);
+    void updateReadingProgress(bool forceSync=false);
+    void scheduleProgressSave();
+    void writeLastRead(const QString &chapterPath, int fileIndex);
+    bool isMangaFolderRoot(const QString &path) const;
     Ui::QGraphicsManagaView *ui;
     QGraphicsScene scene;
     QQueue<QGraphicsPagedPixmapItem*> pageViewers;
@@ -98,12 +108,19 @@ private:
     QSize savedSize;
     void showSplitMsg();
     QString transformationMode;
+    LibraryWindow *libraryWindow;
+    bool m_hasLoadedChapter;
+    QTimer *progressSaveTimer;
 private slots:
     void onLoadImage(int index);
     void onUnloadImage(int index);
     void registerGlobalShortcutFailed(QKeySequence& seq);
     void openSettings();
     void applyDisplaySettings();
+    void onChapterActivated(const QString &chapterPath, int page);
+    void onLibraryClosed();
+    void onLibraryRootsChanged(const QStringList &roots);
+    void onProgressSaveTimeout();
 };
 
 #endif // QGRAPHICSMANAGAVIEW_H
