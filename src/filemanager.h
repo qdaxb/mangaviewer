@@ -18,6 +18,8 @@ public:
     QStringList chapterPaths() const;
     QString nextChapterPath() const;
     QString previousChapterPath() const;
+    QString seriesRoot() const;
+    void setSeriesRoot(const QString &seriesPath);
     virtual int load(QString fileorpath);
     virtual QList<QString> &list();
     virtual int size();
@@ -35,6 +37,7 @@ private:
     int loadFromZipFile(QString path);
     QString currentFile;
     FolderLoader *currentFolderLoader;
+    QString m_seriesRoot;
 };
 
 #endif // FILEMANAGER_H
