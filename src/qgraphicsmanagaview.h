@@ -31,6 +31,8 @@ public:
     void back(qreal step=-1);
     void nextPage();
     void perviousPage();
+    void nextChapter();
+    void previousChapter();
     int gotoPage(int page);
     void dropEvent(QDropEvent *event);
     void dragEnterEvent(QDragEnterEvent *);

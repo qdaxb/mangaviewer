@@ -23,6 +23,12 @@
 		<key>Up</key>
 		<key>Backspace</key>
 	</shortcut>
+	<shortcut command="NextChapter">
+		<key>Right</key>
+	</shortcut>
+	<shortcut command="PreviousChapter">
+		<key>Left</key>
+	</shortcut>
 	<shortcut command="Close">
 		<key>q</key>
 		<key>esc</key>
