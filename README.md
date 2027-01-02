@@ -1,3 +1,86 @@
+# MangaViewer 1.0.0
+
+Scroll-based manga reader for Linux (Qt 5). Open a folder of images or a CBZ/CBR/CB7 archive, then read with the mouse wheel or keys.
+
+## Download (Linux x86_64)
+
+Release: [MangaViewer 1.0.0](https://github.com/ALIAQIL/mangaviewer/releases/tag/v1.0.0)
+
+| File | Notes |
+| --- | --- |
+| `mangaviewer-1.0.0-linux-x86_64.AppImage` | Portable; bundles Qt 5. Needs **glibc 2.38+**. Mark executable and run. |
+| `mangaviewer-1.0.0-linux-x86_64.tar.gz` | Plain binary plus `settings.ini`, `shortcuts.xml`, `readme.html`. Needs Qt 5 libraries installed. |
+
+```bash
+chmod +x mangaviewer-1.0.0-linux-x86_64.AppImage
+./mangaviewer-1.0.0-linux-x86_64.AppImage /path/to/manga/folder
+```
+
+The AppImage is read-only, so settings and shortcuts live in `~/.local/share/mangaviewer/` (defaults are copied on first run).
+
+Tarball (system Qt 5):
+
+```bash
+tar -xzf mangaviewer-1.0.0-linux-x86_64.tar.gz
+cd mangaviewer-1.0.0-linux-x86_64
+./mangaviewer /path/to/manga/folder
+```
+
+Debian/Ubuntu packages for the tarball: `libqt5widgets5 libqt5gui5 libqt5xml5 libqt5core5a`.
+
+If FUSE is unavailable, run the AppImage with `APPIMAGE_EXTRACT_AND_RUN=1`.
+
+## Usage
+
+```
+mangaviewer [file-or-folder]
+```
+
+Drag-and-drop a folder or archive onto the window, or press **O**.
+
+| Key | Action |
+| --- | --- |
+| **Right** / **Left** | Next / previous chapter |
+| **Ctrl+Comma** | Settings (display, manga folders, shortcut list) |
+| Space / Down | Scroll down |
+| Backspace / Up | Scroll up |
+| N / Enter | Next page |
+| M | Previous page |
+| G | Go to page |
+| P | Toggle progress bar |
+| Tab | Toggle split page |
+| F | Fit image to window |
+| Shift+F | Fullscreen |
+| O / double-click | Open file or folder |
+| H | Help |
+| Q / Esc | Quit |
+
+Mouse: left/right drag the window; right-click then left-click enters scroll mode; wheel scrolls, Ctrl+wheel pages.
+
+## Build from source
+
+```bash
+sudo apt install qtbase5-dev qt5-qmake qttools5-dev-tools build-essential libgl1-mesa-dev
+cd src
+qmake mangaviewer.pro
+make -j$(nproc)
+./mangaviewer /path/to/manga/folder
+```
+
+`qmake` copies `settings.ini`, `shortcuts.xml`, and `readme.html` next to the binary when they are missing. Do not overwrite an existing `settings.ini`.
+
+## Python tools
+
+- `tools/scraper.py` — download images from a URL into a folder the viewer can open.
+- `tools/merge_photos.py` — stitch images into a single page.
+
+```bash
+python3 tools/scraper.py --help
+python3 tools/merge_photos.py --help
+```
+
+---
+
 # 介绍
 
 axb的漫画阅读工具，使用滚动的方式浏览漫画，支持jpg/png/bmp等常用图像格式，同时也支持zip/rar/7z压缩格式的直接读取。
@@ -10,9 +93,9 @@ axb的漫画阅读工具，使用滚动的方式浏览漫画，支持jpg/png/bmp
 
 # 下载
 
-V0.1.0
+V1.0.0 Linux：[GitHub Releases](https://github.com/ALIAQIL/mangaviewer/releases/tag/v1.0.0)
 
-[百度网盘][1]
+V0.1.0 旧版：[百度网盘][1]
 
 # 使用说明
 
@@ -98,11 +181,22 @@ You can visit http://www.gnu.org/licenses/gpl.html to get a copy of the GNU Gene
 
 # 源代码
 
-<https://github.com/qdaxb/mangaviewer>
+<https://github.com/ALIAQIL/mangaviewer>
+
+Original project: <https://github.com/qdaxb/mangaviewer>
 
 # 更新日志
 
 <pre>
+
+V1.0.0 2027/01/02
+
+ - Linux AppImage and tarball release
+ - Smooth scrolling and settings dialog (Ctrl+Comma)
+ - Chapter navigation with Left/Right
+ - CBZ/CBR/CB7 plus CLI path
+ - Page counter and crash fixes
+ - Python scraper / merge tools
 
 V0.1.0 2015/07/29
 
