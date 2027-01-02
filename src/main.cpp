@@ -8,6 +8,7 @@
 #include <QTextCodec>
 #include "qgraphicsmanagaview.h"
 #include "settingsdialog.h"
+#include <QFile>
 int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
@@ -15,12 +16,14 @@ int main(int argc, char *argv[])
     QGraphicsManagaView w;
 
     // CLI: mangaviewer [file-or-folder]  (overrides last-read folder)
+    // Skip Qt flags (e.g. -style) and only load a path that exists.
     QStringList args = a.arguments();
     for (int i = 1; i < args.size(); ++i) {
         const QString &arg = args.at(i);
         if (arg.startsWith(QLatin1Char('-')))
             continue;
-        w.load(arg);
+        if (QFile::exists(arg))
+            w.load(arg);
         break;
     }
 
@@ -29,4 +32,3 @@ int main(int argc, char *argv[])
 //    dialog.show();
     return a.exec();
 }
-

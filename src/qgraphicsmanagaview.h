@@ -10,6 +10,7 @@
 #include <QPoint>
 #include "pagemanager.h"
 #include "qgraphicsgridscrollitem.h"
+#include "settingsdialog.h"
 class QGraphicsPagedPixmapItem;
 class QGraphicsTextItem;
 class ShortcutManager;
@@ -90,6 +91,7 @@ private:
     int progressBarHeight;
     int moveDelta;
     qreal moveRate;
+    SettingsDialog *settingsDialog;
     QGraphicsTextItem *helpMessageItem;
     QSize savedSize;
     void showSplitMsg();
@@ -98,6 +100,8 @@ private slots:
     void onLoadImage(int index);
     void onUnloadImage(int index);
     void registerGlobalShortcutFailed(QKeySequence& seq);
+    void openSettings();
+    void applyDisplaySettings();
 };
 
 #endif // QGRAPHICSMANAGAVIEW_H
